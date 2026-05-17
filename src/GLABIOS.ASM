@@ -85,6 +85,7 @@ ARCH_CPQ		EQU	'Q'			; Compaq Portable XT
 ARCH_VIRTUALXT	EQU	'J'			; VirtualXT Emulator
 ARCH_NEST		EQU	'N'			; Juko Nest N3 (D-11 chipset)
 ARCH_WILDCARD	EQU	'W'			; Wildcard 88 (80C88AL)
+ARCH_QX16		EQU	'R'			; Epson QX-16
 
 ;
 ; CPU Instruction Set Target
@@ -144,6 +145,7 @@ ARCH_TYPE		EQU	ARCH_TURBO		; Standard Turbo
 ;ARCH_TYPE		EQU	ARCH_EHB		; EMM Computers/Homebrew 8088
 ;ARCH_TYPE		EQU	ARCH_EMU		; 86Box/Emulators (not for real hardware)
 ;ARCH_TYPE		EQU	ARCH_BOOK88		; Book 8088
+;ARCH_TYPE		EQU	ARCH_QX16		; Epson QX-16
 	ENDIF
 
 ;----------------------------------------------------------------------------;
@@ -222,6 +224,7 @@ POST_TEST_FD	=	1		; POST Floppy Drive Test
 POST_TEST_SEEK	=	1		; POST Seek Floppy Drives
 POST_TEST_KB	=	1		; POST Keyboard Test (PKI)
 POST_TEST_KEY	=	1		; POST Key Test (PKEY)
+POST_DETECT_GAME	=	1		; POST probe for Game Port at 0201H
 
 ;----------------------------------------------------------------------------;
 ; Advanced Options (may void your warranty)
@@ -537,6 +540,24 @@ SW1_FLP		=	1			; SW1 7/8 Max # of floppy drives (0-3)
 							;  0-based: 0=1 drive, 1=2 drives, etc
 	ENDIF
 
+;----------------------------------------------------------------------------;
+; Configuration for Epson QX-16
+;
+	IF ARCH_TYPE EQ ARCH_QX16
+TURBO_TYPE		=	TURBO_NONE		; no turbo switching
+MAX_RAM 		=	512			; QX-16 max RAM is 512K
+DRAM_REFRESH	=	0			; no DMA-based DRAM refresh
+BASIC_ROM		= 	0			; no BASIC ROM
+RAM_PARITY		=	0			; disable parity checking
+LIGHT_PEN		=	0			; no light pen
+POST_DETECT_GAME	=	0			; QX-16 has no game port; unmapped port 201h
+POST_TEST_DMA_TC0	=	0			; DMA1 ch0 is the FDC (not refresh)
+CGA_SNOW_REMOVE	=	0			; Disable snow removal
+SW1_FLP		=	01b			; 2 floppy drives (DIP SW3 OFF forces 1)
+FD_AUTO_DETECT	=	0			; count set by DIP SW3, never probed
+INT_19_BOOT_HD	=	1			; try floppy then CF hard disk (80h)
+	ENDIF
+
 	IF ARCH_TYPE EQ ARCH_EMU
 ;----------------------------------------------------------------------------;
 ; Configuration for 86Box/Emulators
@@ -792,6 +813,26 @@ QUARTER		EQU	0ACH			; 1/4
 
 ;----------------------------------------------------------------------------;
 ; Beepin' Tones
+;----------------------------------------------------------------------------;
+			IF ARCH_TYPE EQ ARCH_QX16
+;----------------------------------------------------------------------------;
+; PIT divisor = 1,996,800 / freq (Hz)
+;----------------------------------------------------------------------------;
+BEEP_C4		EQU	7632			; Middle C4 (261.626 Hz) (7632.27)
+BEEP_A4		EQU	4538			; A4 (440.000 Hz)   (4538.18)
+BEEP_B4		EQU	4043			; B4 (493.883 Hz)   (4043.06)
+BEEP_C5		EQU	3816			; C5 (523.251 Hz)   (3816.14)
+BEEP_D5		EQU	3400			; D5 (587.329 Hz)   (3399.80)
+BEEP_E5		EQU	3029			; E5 (659.255 Hz)   (3028.87)
+BEEP_F5		EQU	2859			; F5 (698.456 Hz)   (2858.88)
+BEEP_G5		EQU	2547			; G5 (783.991 Hz)   (2546.97)
+BEEP_A5		EQU	2269			; A5 (880.000 Hz)   (2269.09)
+BEEP_B5		EQU	2022			; B5 (987.766 Hz)   (2021.53)
+BEEP_C6		EQU	1908			; C6 (1046.50 Hz)   (1908.07)
+BEEP_1K		EQU	1997			; ~1 KHz tone       (1996.80)
+BEEP_1K7		EQU	1983			; ~1007 Hz          (1982.92)
+			ELSE
+;----------------------------------------------------------------------------;
 ; PIT delay = 315,000,000 / 264 / freq (Hz)
 ;----------------------------------------------------------------------------;
 BEEP_C4		EQU	4561			; Middle C4 (261.626 Hz) (4560.65)
@@ -807,12 +848,86 @@ BEEP_B5		EQU	1208			; B5 (987.766 Hz)   (1207.96)
 BEEP_C6		EQU	1140			; C6 (1046.50 Hz)   (1140.16)
 BEEP_1K		EQU	1193			; ~1 KHz tone       (1193.18)
 BEEP_1K7		EQU	1184			; ~1007 Hz (cassette 1 bit)
+			ENDIF
 BEEP_2K		EQU	BEEP_1K7 / 2	; ~2015 Hz (cassette 0 bit)
 
 BEEP_DEFAULT	EQU	BEEP_A5		; default beep
 BEEP_ERR_HIGH	EQU	BEEP_F5		; perfect fourth apart for
 BEEP_ERR_LOW	EQU	BEEP_C5		;  alternating error beeps
 
+			IF ARCH_TYPE EQ ARCH_QX16
+;----------------------------------------------------------------------------;
+; Epson QX-16 I/O Port Addresses
+;----------------------------------------------------------------------------;
+; 8237A DMA Controller 1 (Master)
+DMA_0_A		EQU	40H			; W   Start Address Register channel 0
+DMA_0_C		EQU	41H			; W   Count Register channel 0
+DMA_1_A		EQU	42H			; W   Start Address Register channel 1
+DMA_1_C		EQU	43H			; W   Count Register channel 1
+DMA_2_A		EQU	44H			; W   Start Address Register channel 2
+DMA_2_C		EQU	45H			; W   Count Register channel 2
+DMA_3_A		EQU	46H			; W   Start Address Register channel 3
+DMA_3_C		EQU	47H			; W   Count Register channel 3
+DMA_CMD		EQU	48H			; RW  Status / Command Register
+DMA_REQ		EQU	49H			; W   Request Register
+DMA_MASK		EQU	4AH			; W   Single Channel Mask Register
+DMA_MODE		EQU	4BH			; W   Mode Register
+DMA_FF		EQU	4CH			; W   Flip-Flop Reset Register
+DMA_RESET		EQU	4DH			; W   Master Reset Register (Mask bits ON)
+DMA_MASKR		EQU	4EH			; W   Mask Reset Register (Mask bits OFF)
+DMA_MMASK		EQU	4FH			; RW  MultiChannel Mask Register
+
+; 8259 PIC Interrupt Controller (Master)
+INT_P0		EQU	08H			; Port 0
+INT_IMR		EQU	09H			; Port 1 - OCW1 Interrupt Mask Register
+
+; 8253 PIT Timer 1
+PIT_CH0		EQU	00H			; Timer 1 Channel/Counter 0 - Speaker Duration
+PIT_CH1		EQU	01H			; Timer 1 Channel/Counter 1 - Software Timer
+PIT_CH2		EQU	02H			; Timer 1 Channel/Counter 2 - System Tick
+PIT_CTRL		EQU	03H			; Timer 1 Control Word
+
+; 8255 PPI Peripheral Interface
+PPI_A			EQU	14H			; PPI Port A OUT - Printer data
+PPI_B			EQU	15H			; PPI Port B IN  - Printer/RS232 status
+PPI_C			EQU	16H			; PPI Port C OUT - Printer control
+PPI_CW		EQU	17H			; PPI Control Word
+
+; QX-16 Specific Ports
+QX16_SYS_CTRL	EQU	18H			; System control (write) / DIP switches (read)
+QX16_DMA_BANK	EQU	28H			; DMA 256K bank select
+QX16_MOTOR		EQU	30H			; Floppy motor on (write any value)
+QX16_T2_CH0		EQU	04H			; Timer 2 Channel 0 - Speaker Frequency
+QX16_T2_CH1		EQU	05H			; Timer 2 Channel 1 - Keyboard Clock
+QX16_T2_CH2		EQU	06H			; Timer 2 Channel 2 - RS-232 Baud
+QX16_T2_CTRL	EQU	07H			; Timer 2 Control Word
+SPKR_CH		EQU	0			; Speaker = Timer 2 Channel 0
+SPKR_PIT_CTRL	EQU	QX16_T2_CTRL		; Speaker timer control word port
+SPKR_PIT_CH	EQU	QX16_T2_CH0		; Speaker timer data port
+QX16_KB_DATA	EQU	10H			; uPD7201 Ch A data (keyboard)
+QX16_KB_CMD		EQU	12H			; uPD7201 Ch A command/status
+QX16_SER_DATA	EQU	11H			; uPD7201 Ch B data (RS-232)
+QX16_SER_CMD	EQU	13H			; uPD7201 Ch B command/status
+
+; CF/IDE hard disk adapter (8-bit IDE task file in option slot)
+QX16_CF_DATA	EQU	0D0H			; R/W data register
+QX16_CF_ERR		EQU	0D1H			; R   error register
+QX16_CF_FEAT	EQU	0D1H			; W   feature register
+QX16_CF_SECCT	EQU	0D2H			; R/W sector count
+QX16_CF_SECNO	EQU	0D3H			; R/W LBA 7-0
+QX16_CF_CYLLO	EQU	0D4H			; R/W LBA 15-8
+QX16_CF_CYLHI	EQU	0D5H			; R/W LBA 23-16
+QX16_CF_SDH		EQU	0D6H			; R/W drive/head, LBA mode select
+QX16_CF_STAT	EQU	0D7H			; R   status register
+QX16_CF_CMD		EQU	0D7H			; W   command register
+QX16_PIC2_P0	EQU	0CH			; Slave PIC Port 0
+QX16_PIC2_IMR	EQU	0DH			; Slave PIC Port 1 - IMR
+QX16_NATIVE_VIDEO	EQU	3AH			;
+QX16_RTC_DATA	EQU	3CH			; RTC HD146818 data
+QX16_RTC_ADDR	EQU	3DH			; RTC HD146818 address
+QX16_VRAM_MAP	EQU	03CFH			; Video mode select / VRAM mapping
+QX16_CNTR		EQU	03CEH			; APX-ICRT CNTR control register
+			ELSE
 ;----------------------------------------------------------------------------;
 ; PC ISA (Instruction Set Architecture) I/O Port Addresses
 ;----------------------------------------------------------------------------;
@@ -850,12 +965,16 @@ PIT_CH0		EQU	40H			; Timer Channel/Counter 0
 PIT_CH1		EQU	41H			; Timer Channel/Counter 1
 PIT_CH2		EQU	42H			; Timer Channel/Counter 2 - Speaker
 PIT_CTRL		EQU	43H			; Timer Control Word
+SPKR_CH		EQU	2			; Speaker = PIT Channel 2
+SPKR_PIT_CTRL	EQU	PIT_CTRL		; Speaker timer control word port
+SPKR_PIT_CH	EQU	PIT_CH2			; Speaker timer data port
 
 ; 8255 PPI Peripheral Interface
 PPI_A			EQU	60H			; PPI (8255) Port A IN  - Keyboard input
 PPI_B			EQU	61H			; PPI (8255) Port B OUT - Speaker, Switch selection, Misc
 PPI_C			EQU	62H			; PPI (8255) Port C IN  - Switches
 PPI_CW		EQU	63H			; PPI (8255) Port Control Word
+			ENDIF
 
 ; 8042 (AT) Keyboard Controller
 ATKB_IO		EQU	60H			; 8042 Keyboard input/output buffer register
@@ -941,11 +1060,24 @@ V40_WCR1		EQU	0FFF5H		; WCU Wait Cycle 1 Register
 ;
 
 ; Floppy Disk Controller Ports
+			IF ARCH_TYPE EQ ARCH_QX16
+FDC_STAT		EQU	034H			; FD controller status register
+FDC_DATA		EQU	035H			; data register
+
+; QX-16 FDC uses DMA channel
+FDC_DMA_CH		EQU	0			; DMA channel used by FDC
+FDC_DMA_A		EQU	DMA_0_A		; DMA channel start address register
+FDC_DMA_C		EQU	DMA_0_C		; DMA channel count register
+			ELSE
 FDC_A_STAT		EQU	03F0H			; Diskette controller status A
 FDC_B_STAT		EQU	03F1H			; Diskette controller status B
 FDC_CTRL		EQU	03F2H			; FD controller control port
 FDC_STAT		EQU	03F4H			; FD controller status register
 FDC_DATA		EQU	03F5H			; data register (write 1-9 byte command, see INT 13)
+FDC_DMA_CH		EQU	2			; DMA channel used by FDC
+FDC_DMA_A		EQU	DMA_2_A		; DMA channel start address register
+FDC_DMA_C		EQU	DMA_2_C		; DMA channel count register
+			ENDIF
 
 ; FDC Commands
 FDC_CMD_RTRK	EQU	00000010B		; 02H: Read Track (Diagnostic)
@@ -1610,7 +1742,11 @@ DMA_MR RECORD	DMM:2=01B, DMINC:1, DMAI:1=1, DMOP:2, DMCH:2
 ;       1 |		- DHLD	1 = Channel 0 address hold enable, 0 = disable
 ;        0|		- DM2M	1 = Memory-to-memory enable, 0 = disable
 ;----------------------------------------------------------------------------;
+			IF ARCH_TYPE EQ ARCH_QX16
+DMA_CR RECORD	DACK:1,DREQ:1=1,DWS:1=1,DPRI:1,DTIM:1,DDIS:1,DHLD:1,DM2M:1
+			ELSE
 DMA_CR RECORD	DACK:1,DREQ:1,DWS:1,DPRI:1,DTIM:1,DDIS:1,DHLD:1,DM2M:1
+			ENDIF
 
 ;----------------------------------------------------------------------------;
 ; 8237 DMA Status Register
@@ -1795,7 +1931,11 @@ MDA_CH_ATTR	RECORD	MDBK:1,MDBG:3,MDIN:1,MDFG:3=111B
 ;       0 | 		- PPBD	Port B Dir: 0=output (default), 1=input
 ;        1|			- PPCL	Port C (Lower): 0=output, 1=input (default)
 ;----------------------------------------------------------------------------;
+			IF ARCH_TYPE EQ ARCH_QX16
+PPI_CR RECORD	PPEN:1=1,PPAM:2=01b,PPAD:1=0,PPCU:1,PPBM:1,PPBD:1=1,PPCL:1
+			ELSE
 PPI_CR RECORD	PPEN:1=1,PPAM:2=00b,PPAD:1=1,PPCU:1=1,PPBM:1,PPBD:1,PPCL:1=1
+			ENDIF
 
 			IF ARCH_TYPE EQ ARCH_TD3300
 ;----------------------------------------------------------------------------;
@@ -2962,6 +3102,19 @@ IVT_18_SEG		DW	?			; INT 18H - Segment
 IVT_1D		DD	?			; INT 1DH - CRTC param table
 IVT_1E		DD	?			; INT 1EH - Floppy param table
 IVT_1F		DD	?			; INT 1FH - User Font bitmap table
+			IF ARCH_TYPE EQ ARCH_QX16
+		ORG 70H*4
+IVT_70		DW	?			; INT 70H - Master IRQ0 (Power Down)
+IVT_70_SEG		DW	?
+IVT_71		DW	?			; INT 71H - Master IRQ1 (System Tick)
+IVT_71_SEG		DW	?
+		ORG 74H*4
+IVT_74		DW	?			; INT 74H - Master IRQ4 (Keyboard/RS-232)
+IVT_74_SEG		DW	?
+		ORG 76H*4
+IVT_76		DW	?			; INT 76H - Master IRQ6 (FDC)
+IVT_76_SEG		DW	?
+			ENDIF
 _IVT 		ENDS
 
 ;----------------------------------------------------------------------------;
@@ -2981,6 +3134,11 @@ INT_LAST_ABS	DB	?			; 40:6BH POST / Interrupt happened?
 WARM_FLAG_ABS	DW	?			; 40:72H Warm Boot Flag
 		ORG	80H + _BDA_SEG
 KB_BUF_ST_ABS	DW	?			; 40:80H Keyboard buffer start ptr
+			IF ARCH_TYPE EQ ARCH_QX16
+		ORG	84H + _BDA_SEG
+QX16_TICK_DIV_ABS	DB	?		; 40:84H QX-16 timer tick divide-by-2 toggle
+QX16_SYS_SHADOW_ABS	DB	?		; 40:85H QX-16 port 18h shadow
+			ENDIF
 _BDA_ABS	ENDS
 
 ;----------------------------------------------------------------------------;
@@ -3054,6 +3212,12 @@ COM_TIME_B		EQU	$-_BDA		;	 Low byte hack to force short sign-extend encoding
 COM_TIME		DB	4 DUP(?) 		; 7CH  Time-out value for COM1-4
 KB_BUF_ST		DW	?			; 80H  Keyboard buffer start
 KB_BUF_EN		DW	?			; 82H  Keyboard buffer end
+			IF ARCH_TYPE EQ ARCH_QX16
+QX16_TICK_DIV	DB	?			; 84H  QX-16 timer tick divide-by-2 toggle
+QX16_SYS_SHADOW	DB	?			; 85H  QX-16 port 18h shadow
+QX16_KB_RAW		DB	?			; 86H  raw uPD7201 keyboard scancode
+QX16_CF_CYLS	DW	?			; 87H  CF/IDE cylinder count (4H x 16S)
+			ENDIF
 		ORG	08BH
 FD_LR			DB	?			; 8BH  Last diskette data rate selected
 		ORG	08FH
@@ -3197,6 +3361,1929 @@ ISA_TYPE	DB	ARCH_ID		; Architecture model
 
 		ORG	0FFFFH		; BIOS ROM checksum byte 
 		DB	?			; (computed at build time)
+
+			IF ARCH_TYPE EQ ARCH_QX16
+;============================================================================;
+; F000:C000 - QX-16 Extended ROM Data Area
+;============================================================================;
+; The QX-16 port uses a 16K ROM (C000-FFFF) instead of the standard 8K.
+;============================================================================;
+		ORG	0C000H
+;----------------------------------------------------------------------------;
+; QX-16 Keyboard Scancode Translation Tables
+;----------------------------------------------------------------------------;
+; The BIOS checks BDA[17h] modifier flags and selects the appropriate
+; translation table. The tables are:
+;
+;   1. Unshifted ASCII  (70 bytes) - regular keys, no modifiers held
+;   2. Shifted ASCII    (70 bytes) - regular keys, Shift held
+;   3. Ctrl/Numpad ASCII(148 bytes) - Ctrl combos + numpad ASCII digits
+;   4. IBM Scancode     (169 bytes) - maps QX-16 scancode to IBM XT scancode
+;   5. Function Key     (16 bytes)  - scancodes 00h-0Fh, function key IBM scans
+;   6. Arrow/Cursor     (12 bytes)  - arrow/PgUp/PgDn/Home/End IBM scancodes
+;   7. Modifier Mask    (16 bytes)  - individual AND/OR mask bytes for BDA[17h]
+;
+; Entries of 0FFh mean "no mapping" (key ignored or handled specially).
+;----------------------------------------------------------------------------;
+
+;----------------------------------------------------------------------------;
+; Table 1: Unshifted ASCII (70 bytes)
+; Index = scancode - 32h (range 32h-77h).
+;----------------------------------------------------------------------------;
+QX16_KB_UNSHIFT_TBL	LABEL BYTE
+	DB	020H, 07AH, 078H, 063H, 076H, 062H, 06EH, 06DH	; spc z x c v b n m
+	DB	02CH, 02EH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH	; , .
+	DB	0FFH, 061H, 073H, 064H, 066H, 067H, 068H, 06AH	;   a s d f g h j
+	DB	06BH, 06CH, 03BH, 027H, 00DH, 02FH, 0FFH, 071H	; k l ; ' CR /   q
+	DB	077H, 065H, 072H, 074H, 079H, 075H, 069H, 06FH	; w e r t y u i o
+	DB	070H, 07BH, 03CH, 03EH, 0FFH, 0FFH, 0FFH, 032H	; p { < >       2
+	DB	033H, 034H, 035H, 036H, 037H, 038H, 039H, 030H	; 3 4 5 6 7 8 9 0
+	DB	02DH, 03DH, 05CH, 008H, 0FFH, 0FFH, 0FFH, 0FFH	; - = \ BS
+	DB	0FFH, 0FFH, 01BH, 060H, 031H, 009H			;     ESC ` 1 TAB
+
+;----------------------------------------------------------------------------;
+; Table 2: Shifted ASCII (70 bytes)
+; Same indexing as Table 1. Returns ASCII code when Shift is held.
+;----------------------------------------------------------------------------;
+QX16_KB_SHIFT_TBL	LABEL BYTE
+	DB	020H, 05AH, 058H, 043H, 056H, 042H, 04EH, 04DH	; spc Z X C V B N M
+	DB	02CH, 02EH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH	; , .
+	DB	0FFH, 041H, 053H, 044H, 046H, 047H, 048H, 04AH	;   A S D F G H J
+	DB	04BH, 04CH, 03AH, 022H, 00DH, 03FH, 0FFH, 051H	; K L : " CR ?   Q
+	DB	057H, 045H, 052H, 054H, 059H, 055H, 049H, 04FH	; W E R T Y U I O
+	DB	050H, 07DH, 05BH, 05DH, 0FFH, 0FFH, 0FFH, 040H	; P } [ ]       @
+	DB	023H, 024H, 025H, 05EH, 026H, 02AH, 028H, 029H	; # $ % ^ & * ( )
+	DB	05FH, 02BH, 07CH, 008H, 0FFH, 0FFH, 0FFH, 0FFH	; _ + | BS
+	DB	0FFH, 0FFH, 01BH, 07EH, 021H, 0FFH			;     ESC ~ !
+
+;----------------------------------------------------------------------------;
+; Table 3: Ctrl / Numpad ASCII (148 bytes)
+; Numpad digit subset at offset +46H used for NumLock ON.
+; Numpad cursor subset at offset +60H used for NumLock OFF.
+; Control+Numpad subset at offset +7AH.
+;----------------------------------------------------------------------------;
+QX16_KB_CTRL_TBL	LABEL BYTE
+QX16_KB_NUMPAD_ON		EQU	QX16_KB_CTRL_TBL + 46H	; numpad ASCII (NumLock ON)
+QX16_KB_NUMPAD_OFF	EQU	QX16_KB_CTRL_TBL + 60H	; numpad IBM scancodes (NumLock OFF)
+QX16_KB_NUMPAD_CTRL	EQU	QX16_KB_CTRL_TBL + 7AH	; ctrl+numpad IBM scancodes
+	DB	020H, 01AH, 018H, 003H, 016H, 002H, 00EH, 00DH	; ^spc ^Z ^X ^C ^V ^B ^N ^M
+	DB	0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH
+	DB	0FFH, 001H, 013H, 004H, 006H, 007H, 008H, 00AH	;   ^A ^S ^D ^F ^G ^H ^J
+	DB	00BH, 00CH, 0FFH, 0FFH, 00AH, 0FFH, 0FFH, 011H	; ^K ^L     LF       ^Q
+	DB	017H, 005H, 012H, 014H, 019H, 015H, 009H, 00FH	; ^W ^E ^R ^T ^Y ^U TAB ^O
+	DB	010H, 0FFH, 01BH, 01DH, 0FFH, 0FFH, 0FFH, 0FFH	; ^P   ESC ^]
+	DB	0FFH, 0FFH, 0FFH, 01EH, 0FFH, 0FFH, 0FFH, 0FFH	;       ^^
+	DB	01FH, 0FFH, 01CH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH	; ^_   ^\
+	DB	0FFH, 0FFH, 01BH, 0FFH, 0FFH, 0FFH			;     ESC
+	DB	00DH, 02EH, 030H, 03DH, 036H, 035H, 034H, 0FFH	; KPent KP. KP0 KP= KP6 KP5 KP4
+	DB	0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH
+	DB	033H, 032H, 031H, 02BH, 039H, 038H, 037H, 02DH	; KP3 KP2 KP1 KP+ KP9 KP8 KP7 KP-
+	DB	02AH, 02FH						; KP* KP/
+	DB	00DH, 053H, 052H, 0FFH, 04DH, 0FFH, 04BH, 0FFH	; KPent Del Ins   Rt    Lt
+	DB	0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH
+	DB	051H, 050H, 04FH, 02BH, 049H, 048H, 047H, 02DH	; PgDn Dn End KP+ PgUp Up Home KP-
+	DB	02AH, 02FH						; KP* KP/
+	DB	02AH, 02FH, 00AH, 0FFH, 0FFH, 0FFH, 074H, 0FFH	; KP* KP/ LF         ^Rt
+	DB	073H, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH	; ^Lt
+	DB	0FFH, 0FFH, 076H, 0FFH, 075H, 0FFH, 084H, 0FFH	;     ^PgDn   ^End   ^PgUp
+	DB	077H, 0FFH, 0FFH, 0FFH					; ^Home
+
+;----------------------------------------------------------------------------;
+; Table 4: IBM XT Scancode Lookup (169 bytes)
+; Index = QX-16 scancode - 15h.
+; Returns the IBM XT scancode equivalent.
+;----------------------------------------------------------------------------;
+QX16_KB_IBM_SCAN_TBL	LABEL BYTE
+	DB	01CH, 053H, 052H, 00DH, 04DH, 04CH, 04BH, 0FFH	; KPent Del Ins KP= Rt 5 Lt
+	DB	0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH
+	DB	051H, 050H, 04FH, 04EH, 049H, 048H, 047H, 04AH	; PgDn Dn End KP+ PgUp Up Home KP-
+	DB	037H, 035H, 0FFH, 0FFH, 0FFH, 039H, 02CH, 02DH	; KP* KP/       spc z x
+	DB	02EH, 02FH, 030H, 031H, 032H, 033H, 034H, 0FFH	; c v b n m , .
+	DB	0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 01EH, 01FH	;           a s
+	DB	020H, 021H, 022H, 023H, 024H, 025H, 026H, 027H	; d f g h j k l ;
+	DB	028H, 01CH, 035H, 0FFH, 010H, 011H, 012H, 013H	; ' CR /   q w e r
+	DB	014H, 015H, 016H, 017H, 018H, 019H, 01AH, 033H	; t y u i o p [ <
+	DB	034H, 0FFH, 0FFH, 0FFH, 003H, 004H, 005H, 006H	; >       2 3 4 5
+	DB	007H, 008H, 009H, 00AH, 00BH, 00CH, 00DH, 02BH	; 6 7 8 9 0 - = \
+	DB	00EH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 001H	; BS           ESC
+	DB	029H, 002H, 00FH, 020H, 02CH, 02DH, 02EH, 02FH	; ` 1 TAB A+d A+z A+x A+c A+v
+	DB	030H, 031H, 032H, 0FFH, 0FFH, 084H, 077H, 075H	; A+b A+n A+m     ^PgUp ^Home ^End
+	DB	076H, 0FFH, 0FFH, 0FFH, 01EH, 01FH, 020H, 021H	; ^PgDn       A+a A+s A+d A+f
+	DB	022H, 023H, 024H, 025H, 026H, 0FFH, 0FFH, 0FFH	; A+g A+h A+j A+k A+l
+	DB	0FFH, 0FFH, 010H, 011H, 012H, 013H, 014H, 015H	;     A+q A+w A+e A+r A+t A+y
+	DB	016H, 017H, 018H, 019H, 0FFH, 0FFH, 0FFH, 0FFH	; A+u A+i A+o A+p
+	DB	0FFH, 0FFH, 079H, 07AH, 07BH, 07CH, 07DH, 07EH	;     A1 A2 A3 A4 A5 A6
+	DB	07FH, 080H, 081H, 082H, 083H, 0FFH, 0FFH, 0FFH	; A7 A8 A9 A0 A- A=
+	DB	0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 0FFH, 078H	;               A1
+	DB	0FFH							;
+
+;----------------------------------------------------------------------------;
+; Table 5: Function Key IBM Scancodes (16 bytes)
+; Index = QX-16 scancode (00h-0Fh range, low scancodes).
+; Returns the IBM XT scancode for F1-F10 and related keys.
+;----------------------------------------------------------------------------;
+QX16_KB_FUNC_TBL	LABEL BYTE
+	DB	0FFH, 03BH, 0FFH, 03CH, 03DH, 03EH, 03FH, 040H	;   F1   F2 F3 F4 F5 F6
+	DB	0FFH, 041H, 042H, 043H, 044H, 0FFH, 0FFH, 0FFH	;   F7 F8 F9 F10
+
+;----------------------------------------------------------------------------;
+; Table 6: Arrow / Cursor Key IBM Scancodes (12 bytes)
+; Used for mapping arrow keys, PgUp, PgDn, Home, End and their Ctrl variants.
+;----------------------------------------------------------------------------;
+QX16_KB_ARROW_TBL	LABEL BYTE
+	DB	048H, 04BH, 04DH, 050H					; Up Lt Rt Dn
+	DB	049H, 047H, 04FH, 051H					; PgUp Home End PgDn
+	DB	084H, 073H, 074H, 076H					; ^PgUp ^Lt ^Rt ^PgDn
+
+;----------------------------------------------------------------------------;
+; Table 7: Modifier Key Mask Bytes (16 individual bytes)
+; Index = QX-16 scancode - 80h (modifier range 80h-8Fh).
+; Even-indexed bytes (break/release scancodes): AND mask to clear flag bit.
+; Odd-indexed bytes (make/press scancodes): OR mask to set flag bit.
+; Applied to BDA[17h] (keyboard shift flags) on make/break of modifier keys.
+;----------------------------------------------------------------------------;
+QX16_KB_MOD_TBL		LABEL BYTE
+	DB	0FFH						; 80h break: (none)
+	DB	000H						; 81h make:  (none)
+	DB	0FFH						; 82h break: (none)
+	DB	000H						; 83h make:  (none)
+	DB	0FEH						; 84h break: AND FEh - clear bit 0 (RShift)
+	DB	001H						; 85h make:  OR  01h - set   bit 0 (RShift)
+	DB	0FDH						; 86h break: AND FDh - clear bit 1 (LShift)
+	DB	002H						; 87h make:  OR  02h - set   bit 1 (LShift)
+	DB	0FFH						; 88h break: (none)
+	DB	000H						; 89h make:  (none)
+	DB	0FBH						; 8Ah break: AND FBh - clear bit 2 (Ctrl)
+	DB	004H						; 8Bh make:  OR  04h - set   bit 2 (Ctrl)
+	DB	0F7H						; 8Ch break: AND F7h - clear bit 3 (Alt)
+	DB	008H						; 8Dh make:  OR  08h - set   bit 3 (Alt)
+	DB	0FBH						; 8Eh break: AND FBh - clear bit 2 (Ctrl dup)
+	DB	004H						; 8Fh make:  OR  04h - set   bit 2 (Ctrl dup)
+
+;----------------------------------------------------------------------------;
+; uPD7201 Channel A (keyboard) Initialization Table
+;----------------------------------------------------------------------------;
+; 11-byte register init sequence written to port 12h during POST_KB_RESET.
+; Bit-level meanings:
+;   18H WR0: Channel Reset
+;   14H WR0: Reset ext/status interrupts, set pointer -> WR4
+;   37H WR4: x1 clock, ext sync mode, 1 stop bit, even parity, parity enable
+;   03H WR0: Pointer -> WR3
+;   E1H WR3: Rx enable, auto enables, 8 bits/char
+;   05H WR0: Pointer -> WR5
+;   EAH WR5: DTR on, Tx 8 bits/char, Tx enable, RTS on
+;   02H WR0: Pointer -> WR2
+;   00H WR2: Interrupt vector base = 0 (unused - non-vectored mode)
+;   01H WR0: Pointer -> WR1
+;   10H WR1: Rx interrupt on all chars, no Tx interrupt
+; After the final write the internal pointer is back at WR0, so RR0 reads
+; (Tx/Rx ready status) work without further setup.
+;----------------------------------------------------------------------------;
+QX16_KB_INIT_TBL	LABEL BYTE
+	DB	18H, 14H, 37H, 03H, 0E1H, 05H, 0EAH
+	DB	02H, 00H, 01H, 10H
+L_QX16_KB_INIT_TBL	EQU	$-QX16_KB_INIT_TBL
+
+;----------------------------------------------------------------------------;
+; QX16_KB_WAIT - Wait for 7201 Ch A status bit
+;----------------------------------------------------------------------------;
+; Input:   BH = mask bit to wait for (04H = Tx empty, 01H = Rx char avail)
+; Output:  AL = final status register 0 value
+;          ZF=1 on success, ZF=0 on timeout
+; Clobbers: AL, CX, BL
+;
+;----------------------------------------------------------------------------;
+QX16_KB_WAIT PROC
+	MOV	BL, 10H				; 16 outer iterations
+QX16_KB_WAIT_OUTER:
+	XOR	AL, AL
+	OUT	QX16_KB_CMD, AL			; reset 7201 register ptr to 0
+	XOR	CX, CX				; 65536 inner iterations
+QX16_KB_WAIT_INNER:
+	IN	AL, QX16_KB_CMD			; read status register 0
+	AND	AL, BH				; mask desired bit
+	CMP	AL, BH				; set?
+	JZ	QX16_KB_WAIT_DONE			; success: ZF=1
+	LOOP	QX16_KB_WAIT_INNER
+	DEC	BL
+	JNZ	QX16_KB_WAIT_OUTER
+	OR	BH, BH				; timeout: ZF=0
+QX16_KB_WAIT_DONE:
+	RET
+QX16_KB_WAIT ENDP
+
+;----------------------------------------------------------------------------;
+; QX16_KB_SEND - Send byte to keyboard
+;----------------------------------------------------------------------------;
+; Input:   AL = byte to send
+; Output:  CF=0 on success, CF=1 on timeout
+; Clobbers: BX, CX
+;----------------------------------------------------------------------------;
+QX16_KB_SEND PROC
+	PUSH	AX
+	MOV	BH, 04H				; wait for Tx buffer empty
+	CALL	QX16_KB_WAIT
+	POP	AX
+	JNZ	QX16_KB_SEND_TIMEOUT
+	OUT	QX16_KB_DATA, AL
+	CLC
+	RET
+QX16_KB_SEND_TIMEOUT:
+	STC
+	RET
+QX16_KB_SEND ENDP
+
+;----------------------------------------------------------------------------;
+; QX16_KB_RECV - Read a byte from keyboard
+;----------------------------------------------------------------------------;
+; Output:  AL = received byte, CF=0 on success
+;          CF=1 on timeout
+; Clobbers: BX, CX
+;----------------------------------------------------------------------------;
+QX16_KB_RECV PROC
+	MOV	BH, 01H				; wait for Rx char available
+	CALL	QX16_KB_WAIT
+	JNZ	QX16_KB_RECV_TIMEOUT
+	IN	AL, QX16_KB_DATA
+	CLC
+	RET
+QX16_KB_RECV_TIMEOUT:
+	STC
+	RET
+QX16_KB_RECV ENDP
+
+;----------------------------------------------------------------------------;
+; QX16_SER_STATUS - Read uPD7201 Ch B status and map to IBM-compatible format
+;----------------------------------------------------------------------------;
+; Output:
+;   AH = line status
+;   AL = modem status
+; Clobbers: BX
+;----------------------------------------------------------------------------;
+QX16_SER_STATUS PROC
+	; Read RR0
+	XOR	AL, AL
+	OUT	QX16_SER_CMD, AL		; pointer -> RR0
+	IN	AL, QX16_SER_CMD		; read RR0
+	MOV	BL, AL				; BL = RR0
+
+	; Read RR1
+	MOV	AL, 01H
+	OUT	QX16_SER_CMD, AL		; pointer -> RR1
+	IN	AL, QX16_SER_CMD		; read RR1
+	MOV	BH, AL				; BH = RR1
+
+	; Build AH (line status)
+	XOR	AH, AH
+	TEST	BL, 01H			; RR0.0: Rx char available -> AH.0
+	JZ	QX16_SER_ST_1
+	OR	AH, 01H			; AH.0: Data Ready
+QX16_SER_ST_1:
+	TEST	BL, 80H			; RR0.7: break -> AH.4
+	JZ	QX16_SER_ST_2
+	OR	AH, 10H
+QX16_SER_ST_2:
+	TEST	BL, 04H			; RR0.2: Tx empty -> AH.5
+	JZ	QX16_SER_ST_3
+	OR	AH, 20H
+QX16_SER_ST_3:
+	TEST	BH, 01H			; RR1.0: all sent -> AH.6
+	JZ	QX16_SER_ST_4
+	OR	AH, 40H
+QX16_SER_ST_4:
+	TEST	BH, 20H			; RR1.5: Rx overrun -> AH.1
+	JZ	QX16_SER_ST_5
+	OR	AH, 02H
+QX16_SER_ST_5:
+	TEST	BH, 10H			; RR1.4: parity error -> AH.2
+	JZ	QX16_SER_ST_6
+	OR	AH, 04H
+QX16_SER_ST_6:
+	TEST	BH, 40H			; RR1.6: framing error -> AH.3
+	JZ	QX16_SER_ST_7
+	OR	AH, 08H
+QX16_SER_ST_7:
+	; Build AL (modem status)
+	XOR	AL, AL
+	TEST	BL, 20H			; RR0.5: CTS -> AL.4
+	JZ	QX16_SER_ST_8
+	OR	AL, 10H
+QX16_SER_ST_8:
+	TEST	BL, 08H			; RR0.3: DCD -> AL.7 (RLSD)
+	JZ	QX16_SER_ST_9
+	OR	AL, 80H
+QX16_SER_ST_9:
+	PUSH	AX				; save modem status built so far
+	IN	AL, PPI_B			; read PPI Port B
+	TEST	AL, 01H			; PB0: DSR (active low, 0=asserted)
+	POP	AX				; restore AL (POP doesn't affect flags)
+	JNZ	QX16_SER_ST_10				; PB0=1: DSR not asserted, skip
+	OR	AL, 20H			; PB0=0: DSR asserted -> AL.5
+QX16_SER_ST_10:
+	RET
+QX16_SER_STATUS ENDP
+
+;----------------------------------------------------------------------------;
+; QX16_WRITE_7201 - Write value to 7201 register
+;----------------------------------------------------------------------------;
+; Input:
+;   AH = register value 
+;   AL = register pointer
+;----------------------------------------------------------------------------;
+QX16_WRITE_7201 PROC
+	OUT	QX16_SER_CMD, AL		; write pointer register
+	XCHG	AL, AH			; AL = value
+	OUT	QX16_SER_CMD, AL		; write data
+	RET
+QX16_WRITE_7201 ENDP
+
+;----------------------------------------------------------------------------;
+; INT 14h - BIOS COM Port Services  (QX-16: uPD7201 Channel B, polled)
+;----------------------------------------------------------------------------;
+;	AH = function (0 init / 1 send / 2 receive / 3 status)
+;	AL = character to send/receive
+;	DX = port number (only COM1 exists; others return AH = 80h)
+; All registers call-preserved except AX.
+;
+; Replaces the IBM 8250 handler (gated out of the upper 8K for ARCH_QX16).
+;----------------------------------------------------------------------------;
+INT_14 PROC
+	STI					; enable interrupts
+	PUSHX	CX, BX
+	TEST	DX, DX			; only COM1 (port 0) exists
+	JZ	INT_14_PORT_OK
+	MOV	AH, 80H			; absent port - timeout status
+	JMP	SHORT INT_14_DONE
+INT_14_PORT_OK:
+	PUSH	DS
+	MOV	CX, SEG _BDA		; CH = 0, CL = 40H
+	MOV	DS, CX
+	MOV	CL, DS:[COM_TIME_B]	; CL = port timeout (in 64K polls)
+	POP	DS
+	MOV	BH, CL			; BH = timeout for the poll loops
+	MOV	CX, 3			; CH=0 (init path needs it); CL=3 for bound check
+	CMP	AH, CL			; function number > 3?
+	JA	INT_14_DONE		; invalid - just return
+	JE	INT_14_3		; 3 = status
+	CMP	AH, 1
+	JA	INT_14_2		; 2 = receive
+	JE	INT_14_1		; 1 = send
+	JMP	SHORT INT_14_0		; 0 = init
+
+;----------------------------------------------------------------------------;
+; INT 14,3 - Get serial port status
+;----------------------------------------------------------------------------;
+INT_14_3:
+	CALL	QX16_SER_STATUS		; AH = line status, AL = modem status
+					; fall through to INT_14_DONE
+INT_14_DONE:
+	POPX	BX, CX
+	IRET
+
+;----------------------------------------------------------------------------;
+; INT 14,1 - Send character in AL via uPD7201 Channel B
+;----------------------------------------------------------------------------;
+INT_14_1:
+	PUSH	AX				; save char to send
+QX16_14_1_TIMEOUT:
+	XOR	CX, CX			; 64K polls per timeout unit
+QX16_14_1_POLL:
+	XOR	AL, AL
+	OUT	QX16_SER_CMD, AL		; pointer -> RR0
+	IN	AL, QX16_SER_CMD		; read RR0
+	TEST	AL, 04H			; Tx buffer empty? (bit 2)
+	JNZ	QX16_14_1_SEND
+	LOOP	QX16_14_1_POLL
+	DEC	BH				; next timeout unit
+	JNZ	QX16_14_1_TIMEOUT
+	POP	AX				; discard saved char
+	JMP	SHORT QX16_INT_14_TIMEOUT
+QX16_14_1_SEND:
+	POP	AX				; AL = original char
+	OUT	QX16_SER_DATA, AL		; send character
+	CALL	QX16_SER_STATUS		; get status
+	JMP	SHORT INT_14_DONE
+
+;----------------------------------------------------------------------------;
+; INT 14,2 - Receive character by polling uPD7201 Channel B
+;----------------------------------------------------------------------------;
+INT_14_2:
+QX16_14_2_TIMEOUT:
+	XOR	CX, CX			; 64K polls per timeout unit
+QX16_14_2_POLL:
+	XOR	AL, AL
+	OUT	QX16_SER_CMD, AL		; pointer -> RR0
+	IN	AL, QX16_SER_CMD		; read RR0
+	TEST	AL, 01H			; Rx char available? (bit 0)
+	JNZ	QX16_14_2_READ
+	LOOP	QX16_14_2_POLL
+	DEC	BH				; next timeout unit
+	JNZ	QX16_14_2_TIMEOUT
+	JMP	SHORT QX16_INT_14_TIMEOUT
+QX16_14_2_READ:
+	CALL	QX16_SER_STATUS		; AH = line status (DR now set)
+	AND	AH, 1EH			; keep error bits only (OE, PE, FE, break)
+	IN	AL, QX16_SER_DATA		; read received character
+	JMP	SHORT INT_14_DONE
+
+;----------------------------------------------------------------------------;
+; Shared timeout exit for INT 14,1 / 14,2
+;----------------------------------------------------------------------------;
+QX16_INT_14_TIMEOUT:
+	CALL	QX16_SER_STATUS		; get status
+	OR	AH, 80H			; set timeout bit
+	JMP	SHORT INT_14_DONE
+
+;----------------------------------------------------------------------------;
+; INT 14,0 - Initialize uPD7201 Channel B serial port
+;----------------------------------------------------------------------------;
+INT_14_0:
+	XCHG	AX, BX			; BL = params
+	MOV	CL, 3
+	SHL	BX, CL			; BH = baud index (top 3 bits of BL)
+	SHR	BL, CL			; BL = flags (parity/stop/word)
+	MOV	AX, 46E9H			; divisor for 110 baud
+	MOV	CL, BH			; CL = shift count (0 for 110 baud, CH = 0)
+	JCXZ	QX16_14_SET_BAUD
+	MOV	AX, 6800H			; divisor base
+	SHR	AX, CL			; divisor = 6800h >> index
+QX16_14_SET_BAUD:
+	OUT	QX16_T2_CH2, AL		; divisor low byte
+	XCHG	AL, AH
+	OUT	QX16_T2_CH2, AL		; divisor high byte
+
+	; Reset 7201 Channel B
+	MOV	AL, 18H			; WR0: Channel Reset
+	OUT	QX16_SER_CMD, AL
+
+	; Build WR4 (parity, stop bits, x1 clock, ext sync)
+	MOV	AL, 34H			; base: x1 clock, ext sync, 1 stop, no parity
+	TEST	BL, 04H			; bit 2: stop bits
+	JZ	QX16_14_STOP_OK
+	OR	AL, 08H			; 2 stop bits (bits 3-2 = 11)
+QX16_14_STOP_OK:
+	TEST	BL, 08H			; bit 3: parity enable?
+	JZ	QX16_14_NO_PARITY
+	OR	AL, 01H			; enable parity
+	TEST	BL, 10H			; bit 4: even parity?
+	JZ	QX16_14_NO_PARITY
+	OR	AL, 02H			; set even
+QX16_14_NO_PARITY:
+	MOV	AH, 14H			; WR0: Reset ext/status, pointer -> WR4
+	CALL	QX16_WRITE_7201		; write pointer + value
+
+	; Build WR3 (Rx enable, auto enables, char bits)
+	MOV	AL, 0E1H			; 8 bits, Rx enable, auto enables (CTS gates Tx, DCD gates Rx)
+	TEST	BL, 01H			; word length bit 0: set = 8 bits
+	JNZ	QX16_14_WR3
+	MOV	AL, 61H			; 7 bits, Rx enable, auto enables
+QX16_14_WR3:
+	MOV	AH, 03H			; WR0: pointer -> WR3
+	CALL	QX16_WRITE_7201		; write pointer + value
+
+	; Build WR5 (DTR, Tx enable, RTS, char bits)
+	MOV	AL, 0EAH			; DTR, 8-bit Tx, Tx enable, RTS
+	TEST	BL, 01H			; word length bit 0: set = 8 bits
+	JNZ	QX16_14_WR5
+	MOV	AL, 6AH			; DTR, 7-bit Tx, Tx enable, RTS
+QX16_14_WR5:
+	MOV	AH, 05H			; WR0: pointer -> WR5
+	CALL	QX16_WRITE_7201		; write pointer + value
+	JMP	INT_14_3			; get status and return
+INT_14 ENDP
+
+;----------------------------------------------------------------------------;
+; QX16_LPT_REMAP - Remap QX-16 PPI Port B to IBM printer status format
+;----------------------------------------------------------------------------;
+; Input:
+;	AL = PPI Port B value
+; Output:
+;	AL = IBM-compatible printer status
+;		bit 7 = not busy
+;		bit 5 = out of paper
+;		bit 4 = selected
+;		bit 3 = I/O error
+;		bit 0 = timeout
+;----------------------------------------------------------------------------;
+QX16_LPT_REMAP PROC
+	MOV	AH, AL			; save input
+	AND	AL, 08H			; keep PB3 (bit 3)
+	XOR	AL, 08H			; invert PB3: active low on hw (0=error)
+	TEST	AH, 10H			; paper out (PB4)?
+	JZ	QX16_LPT_RM_1
+	OR	AL, 20H			; paper out -> bit 5
+QX16_LPT_RM_1:
+	TEST	AH, 80H			; selected (PB7)?
+	JZ	QX16_LPT_RM_2
+	OR	AL, 10H			; selected -> bit 4
+QX16_LPT_RM_2:
+	TEST	AH, 20H			; busy (PB5)? 1=busy
+	JNZ	QX16_LPT_RM_3				; skip if busy (bit 7 stays 0)
+	OR	AL, 80H			; not busy -> bit 7
+QX16_LPT_RM_3:
+	RET
+QX16_LPT_REMAP ENDP
+
+;----------------------------------------------------------------------------;
+; INT 17h - Printer BIOS Services  (QX-16: 8255 PPI parallel port)
+;----------------------------------------------------------------------------;
+;	AH = function (0 print / 1 init / 2 status)
+;	AL = character to print    DX = printer number (only LPT1 valid)
+;
+; The QX-16 drives the printer through the 8255 PPI (Port A = data,
+; Port B = status, Port C strobe/init via bit set/reset on the control
+; port). Replaces the IBM Printer Adapter handler (gated out for ARCH_QX16).
+;----------------------------------------------------------------------------;
+INT_17 PROC
+			ASSUME DS:_BDA
+	STI 						; enable interrupts
+	TEST	DX, DX				; only LPT1 (port index 0) valid
+	JNZ	INT_17_IRET			; if not, exit
+	PUSHX	DX, DI, CX, AX, DS		; call-preserve working regs
+	MOV	CX, SEG _BDA 			; CH = 0, CL = 40H
+	MOV	DS, CX				; DS = BDA
+	MOV	CL, DS:[LPT_TIME_B]		; CX = port timeout (single port)
+	POP	DS 					; restore DS
+	DEC	AH
+	JZ	INT_17_1				; AH = 1 then init
+	JG	INT_17_2	 			; AH = 2 then status
+						; AH = 0 fall through to print
+;----------------------------------------------------------------------------;
+; AH = 0 - Print character (8255 Port A data, strobe = PC0)
+;----------------------------------------------------------------------------;
+INT_17_0:
+	OUT	PPI_A, AL			; write character to PPI data port
+INT_17_0_TIMEOUT_LOOP:
+	XOR	DI, DI			; set arbitrary timeout counter
+INT_17_0_BUSY_LOOP:
+	IN	AL, PPI_B			; read PPI status port
+	TEST	AL, 20H			; PPI PB5: busy (1=busy, 0=ready)
+	JZ	INT_17_0_OK			; ready when clear
+	DEC	DI
+	JNZ	INT_17_0_BUSY_LOOP
+	LOOP	INT_17_0_TIMEOUT_LOOP 	; loop BDA/LPT timeout value
+	CALL	QX16_LPT_REMAP		; remap PPI_B bits to IBM status format
+	OR	AL, MASK LPTO		; printer timed out - set flag
+	MOV	CH, AL			; save status so AL can be restored
+	JMP	SHORT INT_17_DONE
+INT_17_0_OK:
+	XOR	AL, AL			; 00H = clear PC0 (strobe active low)
+	OUT	PPI_CW, AL			; PPI bit set/reset
+	PUSH	DX				; I/O delay
+	POP	DX				; I/O delay
+	INC	AL				; 01H = set PC0 (strobe idle high)
+	OUT	PPI_CW, AL
+;----------------------------------------------------------------------------;
+; AH = 2 - Read printer port status (PPI Port B, remapped to IBM format)
+;----------------------------------------------------------------------------;
+INT_17_2:
+INT_17_2_STATUS:
+	IN	AL, PPI_B			; AL = PPI status port
+INT_17_2_STATUS_2:
+	CALL	QX16_LPT_REMAP		; remap PPI_B bits to IBM status format
+	MOV	CH, AL			; save status to CH so AL can be restored
+INT_17_DONE:
+	POP	AX				; restore AL
+	MOV	AH, CH			; AH = status
+	POP	CX
+	POP	DI
+	POP	DX
+INT_17_IRET:
+	IRET
+;----------------------------------------------------------------------------;
+; AH = 1 - Initialize printer port (pulse PC5)
+;----------------------------------------------------------------------------;
+INT_17_1:
+	MOV	AL, 0AH			; clear PC5 (init active low)
+	OUT	PPI_CW, AL			; PPI bit set/reset
+	MOV	CH, HIGH 800H		; delay 800H-ish loops
+	IO_DELAY 				; wait, then CX = 0
+	MOV	AL, 0BH			; set PC5 (init idle high)
+	OUT	PPI_CW, AL
+	JMP	SHORT INT_17_2_STATUS	; small delay, read status and return
+INT_17 ENDP
+
+;============================================================================;
+; QX-16 INT 1Ah RTC Functions (HD146818 at ports 3Ch/3Dh)
+;============================================================================;
+; Entered from INT_1A dispatch with AH = original function - 1.
+; So AH=1 means function 2, AH=2 means function 3.
+;
+; Epson-compatible buffer interface:
+;   ES:BX = pointer to 8-byte clock parameter block
+;   [0] seconds, [1] minutes, [2] hours, [3] day-of-week
+;   [4] day-of-month, [5] month, [6] year
+;   All values BCD.
+;
+;----------------------------------------------------------------------------;
+
+;----------------------------------------------------------------------------;
+; QX16_INT_1A_RTC - Dispatch RTC functions (AH=2,3)
+;----------------------------------------------------------------------------;
+QX16_INT_1A_RTC PROC
+	DEC	AH
+	JZ	QX16_INT_1A_2			; AH=2: read RTC
+	DEC	AH
+	JZ	QX16_INT_1A_3			; AH=3: set RTC
+	STC						; unsupported function
+	IRET_F
+
+; RTC register address table (7 entries)
+QX16_RTC_TBL	DB	0, 2, 4, 6, 7, 8, 9
+QX16_RTC_TBL_LEN EQU	$ - QX16_RTC_TBL
+QX16_CLK_UNSET	DB	'Not Set', 0
+
+;----------------------------------------------------------------------------;
+; INT 1A,2 - Read RTC into ES:BX buffer (7 bytes)
+;----------------------------------------------------------------------------;
+; Input:  ES:BX = pointer to 7-byte buffer
+; Output: buffer filled with BCD values [sec,min,hr,dow,day,mon,yr], CF=0/1
+;----------------------------------------------------------------------------;
+QX16_INT_1A_2:
+	PUSH	CX
+	PUSH	SI
+	MOV	AL, 0AH				; Register A (status)
+	CALL	QX16_RTC_READ
+	TEST	AL, 80H				; update in progress?
+	JNZ	QX16_RTC_ERR			; yes, return CF=1
+	XOR	SI, SI
+	MOV	CX, QX16_RTC_TBL_LEN
+QX16_INT_1A_2_LOOP:
+	MOV	AL, CS:QX16_RTC_TBL[SI]
+	CALL	QX16_RTC_READ
+	MOV	ES:[BX+SI], AL
+	INC	SI
+	LOOP	QX16_INT_1A_2_LOOP
+	POP	SI
+	POP	CX
+	CLC
+	IRET_F
+
+QX16_RTC_ERR:
+	POP	SI
+	POP	CX
+	STC
+	IRET_F
+
+;----------------------------------------------------------------------------;
+; INT 1A,3 - Set RTC from ES:BX buffer (7 bytes)
+;----------------------------------------------------------------------------;
+; Input:  ES:BX = pointer to 7-byte buffer (FFh = don't care)
+;----------------------------------------------------------------------------;
+QX16_INT_1A_3:
+	PUSH	CX
+	PUSH	SI
+	MOV	AL, 0BH			; Register B
+	MOV	AH, 8AH			; SET, SQWE, 24hr
+	CALL	QX16_RTC_WRITE
+	XOR	SI, SI
+	MOV	CX, QX16_RTC_TBL_LEN
+QX16_INT_1A_3_LOOP:
+	MOV	AH, ES:[BX+SI]		; value to write
+	CMP	AH, 0FFH			; FFh = skip this register
+	JE	QX16_INT_1A_3_SKIP
+	MOV	AL, CS:QX16_RTC_TBL[SI]	; RTC register address
+	CALL	QX16_RTC_WRITE
+QX16_INT_1A_3_SKIP:
+	INC	SI
+	LOOP	QX16_INT_1A_3_LOOP
+	MOV	AL, 0BH			; Register B
+	MOV	AH, 0AH			; SQWE, 24hr
+	CALL	QX16_RTC_WRITE
+	POP	SI
+	POP	CX
+	CLC
+	IRET_F
+
+QX16_INT_1A_RTC ENDP
+
+;----------------------------------------------------------------------------;
+; QX16_POST_RTC - display RTC date/time and sync the BDA tick counter
+;----------------------------------------------------------------------------;
+; Displays "RTC [port] Clock [YY-MM-DD HH:MM]" and converts the RTC time
+; to the BDA tick counter so DOS has the correct time at boot. If standby
+; power was lost (register D VRT clear), starts the clock from zero and
+; shows "Not Set"; if the RTC does not respond, shows "None".
+;
+; Clobbers: AX, BX, CX, DX, SI, DI
+;----------------------------------------------------------------------------;
+QX16_POST_RTC PROC
+
+	POST_COL_1	POST_RTC, POST_CLR_VAL2
+	MOV	AX, QX16_RTC_DATA		; display RTC data port (3Ch)
+	CALL	WORD_HEX
+	POST_COL_END
+
+	MOV	AL, 0DH			; Register D
+	CALL	QX16_RTC_READ
+	TEST	AL, 80H			; VRT: was standby power kept?
+	JNZ	QX16_RTC_VRT_OK
+	MOV	AL, 0BH			; Register B: SET - halt updates
+	MOV	AH, 8AH
+	CALL	QX16_RTC_WRITE
+	MOV	AL, 0AH			; Register A: oscillator on (DV=010)
+	MOV	AH, 20H
+	CALL	QX16_RTC_WRITE
+	XOR	SI, SI			; zero all time/date registers
+QX16_RTC_ZERO:
+	MOV	AL, CS:QX16_RTC_TBL[SI]
+	XOR	AH, AH
+	CALL	QX16_RTC_WRITE
+	INC	SI
+	CMP	SI, QX16_RTC_TBL_LEN
+	JB	QX16_RTC_ZERO
+	MOV	AL, 0BH			; Register B: run - SQWE, 24hr
+	MOV	AH, 0AH
+	CALL	QX16_RTC_WRITE
+	JMP	QX16_POST_RTC_UNSET	; clock running but contents lost
+QX16_RTC_VRT_OK:
+	MOV	AL, 0AH			; Register A
+	CALL	QX16_RTC_READ
+	TEST	AL, 80H			; update in progress?
+	JZ	QX16_RTC_OK1
+	JMP	QX16_POST_RTC_NOCLK	; treat as no clock
+QX16_RTC_OK1:
+
+	POST_COL_2	POST_CLK, POST_CLR_VAL2
+	MOV	AL, 9				; year register
+	CALL	QX16_RTC_READ
+	CALL	BYTE_HEX
+	MOV	AL, '-'
+	CALL	OUT_CHAR
+	MOV	AL, 8				; month register
+	CALL	QX16_RTC_READ
+	CALL	BYTE_HEX
+	MOV	AL, '-'
+	CALL	OUT_CHAR
+	MOV	AL, 7				; day register
+	CALL	QX16_RTC_READ
+	CALL	BYTE_HEX
+	MOV	AL, ' '
+	CALL	OUT_CHAR
+	MOV	AL, 4				; hours register
+	CALL	QX16_RTC_READ
+	MOV	BH, AL			; save BCD hours
+	CALL	BYTE_HEX
+	MOV	AL, ':'
+	CALL	OUT_CHAR
+	MOV	AL, 2				; minutes register
+	CALL	QX16_RTC_READ
+	MOV	BL, AL			; save BCD minutes
+	CALL	BYTE_HEX
+	POST_COL_END_NL 1
+
+; Compute tick count: hours*65543 + minutes*1092 + seconds*18 + seconds/5
+; SI:BX = 32-bit accumulator (high:low)
+	MOV	AL, BH			; saved BCD hours
+	CALL	QX16_BCD2BIN
+	XCHG	AX, SI			; SI = binary hours
+	MOV	AL, BL			; saved BCD minutes
+	CALL	QX16_BCD2BIN
+	XCHG	AX, DI			; DI = binary minutes
+	MOV	AL, 0				; seconds register
+	CALL	QX16_RTC_READ
+	CALL	QX16_BCD2BIN		; AX = binary seconds
+
+; seconds contribution
+	MOV	CL, AL			; save binary seconds
+	MOV	BL, 18
+	MUL	BL				; AX = seconds * 18
+	XCHG	AX, BX			; BX = seconds * 18
+	MOV	AL, CL			; AL = binary seconds
+	MOV	CL, 5
+	DIV	CL				; AL = seconds / 5
+	CBW					; AH = 0
+	ADD	BX, AX			; BX = seconds ticks
+
+; minutes contribution
+	XCHG	AX, DI			; AX = binary minutes
+	MOV	DI, 1092
+	MUL	DI				; DX:AX = minutes * 1092
+	ADD	BX, AX			; accumulate low word
+
+; hours contribution
+	MOV	AX, SI			; AX = binary hours
+	MOV	DL, 7
+	MUL	DL				; AX = hours * 7 (max 161)
+	ADD	BX, AX			; accumulate low word
+	ADC	SI, 0				; propagate carry to high word
+	XCHG	BX, DX			; DX = final low word
+	XCHG	SI, CX			; CX = final high word
+
+; Set BDA tick counter via INT 1Ah AH=1
+	MOV	AH, 1				; INT 1Ah AH=1: set tick counter
+	INT	1AH
+	XOR	AL, AL			; clear AL
+	RET
+
+QX16_POST_RTC_UNSET:
+	POST_COL_2	POST_CLK, POST_CLR_VAL2
+	MOV	SI, OFFSET QX16_CLK_UNSET	; display "Not Set"
+	CALL	OUT_SZ
+	POST_COL_END_NL
+	RET
+
+QX16_POST_RTC_NOCLK:
+	POST_COL_2	POST_CLK, POST_CLR_VAL2
+	MOV	SI, OFFSET POST_NONE	; display "None"
+	CALL	OUT_SZ
+	POST_COL_END_NL
+	RET
+
+QX16_POST_RTC ENDP
+
+;----------------------------------------------------------------------------;
+; QX16_RTC_READ - Read HD146818 register
+;----------------------------------------------------------------------------;
+; Input:  AL = register number
+; Output: AL = register value
+;----------------------------------------------------------------------------;
+QX16_RTC_READ PROC
+	OUT	QX16_RTC_ADDR, AL		; select register (port 3Dh)
+	IN	AL, QX16_RTC_DATA		; read value (port 3Ch)
+	RET
+QX16_RTC_READ ENDP
+
+;----------------------------------------------------------------------------;
+; QX16_RTC_WRITE - Write HD146818 register
+;----------------------------------------------------------------------------;
+; Input:  AL = register number, AH = value to write
+;----------------------------------------------------------------------------;
+QX16_RTC_WRITE PROC
+	OUT	QX16_RTC_ADDR, AL		; select register (port 3Dh)
+	XCHG	AL, AH
+	OUT	QX16_RTC_DATA, AL		; write value (port 3Ch)
+	RET
+QX16_RTC_WRITE ENDP
+
+;----------------------------------------------------------------------------;
+; QX16_BCD2BIN - Convert BCD byte to binary
+;----------------------------------------------------------------------------;
+; Input:  AL = BCD value (e.g. 23h = 23 decimal)
+; Output: AX = binary value, AH = 0
+;----------------------------------------------------------------------------;
+QX16_BCD2BIN PROC
+	MOV	AH, AL
+	AND	AL, 0FH
+	SHR	AH, 1
+	SHR	AH, 1
+	SHR	AH, 1
+	SHR	AH, 1
+	AAD					; AL = AH*10 + AL, AH = 0
+	RET
+QX16_BCD2BIN ENDP
+
+;----------------------------------------------------------------------------;
+; QX16_FDC_DMA_PAGE - program the QX-16 DMA 64K page for an FDC transfer
+;----------------------------------------------------------------------------;
+; The QX-16 DMA page is encoded across two ports:
+;   Port 18h bits 7-4 : 64K page within the current 256K bank
+;                       (bit 4 = page 0, bit 5 = 1, bit 6 = 2, bit 7 = 3)
+;   Port 28h bit 0    : selects the upper 256K bank (pages 4-7)
+; Port 18h keeps the timer-enable bit; the value is mirrored into
+; QX16_SYS_SHADOW so a beep firing mid-transfer preserves the DMA page.
+;----------------------------------------------------------------------------;
+; Input:    AL = DMA page (0-7)
+; Clobbers: AX, DL  (CX preserved)
+;----------------------------------------------------------------------------;
+QX16_FDC_DMA_PAGE PROC
+		ASSUME DS:_BDA
+	PUSH	CX					; preserve byte count
+	MOV	DL, AL				; save page (0-7)
+	AND	AL, 03H				; AL = page & 3 (shift count)
+	MOV	CL, AL
+	MOV	AL, 10H				; bit 4 = page 0 selector
+	SHL	AL, CL				; shift into 10h/20h/40h/80h
+	MOV	CL, QX16_SYS_SHADOW		; CL = current port-18h shadow
+	AND	CL, 0FH				; keep its low nibble (timer/speaker/ext-mem)
+	OR	AL, CL				; AL = new DMA bank | preserved low nibble
+	MOV	QX16_SYS_SHADOW, AL		; mirror back to the shadow
+	OUT	QX16_SYS_CTRL, AL			; write port 18h
+	MOV	AL, DL				; AL = original page
+	MOV	CL, 2
+	SHR	AL, CL				; AL = page >> 2
+	AND	AL, 01H				; AL = bank group
+	OUT	QX16_DMA_BANK, AL			; write port 28h
+	POP	CX					; restore byte count
+	RET
+QX16_FDC_DMA_PAGE ENDP
+		ASSUME DS:NOTHING
+
+;============================================================================;
+; QX-16 CF/IDE hard disk primitives
+;============================================================================;
+; Common conventions:
+;	DI    = 16-bit LBA
+;	ES:BX = sector buffer (read/write advance BX by 512)
+;	CF    = error, AH = INT 13h status code
+;----------------------------------------------------------------------------;
+
+;----------------------------------------------------------------------------;
+; QX16_HDD_SETUP_ACCESS - set up drive access parameters
+;----------------------------------------------------------------------------;
+; Verify the adapter responds and is ready, then program the task file
+; for a one-sector access at LBA = DI.
+; Output:   CF = error (AH = 07H no adapter / 0AAH not ready / 80H timeout)
+; Clobbers: AX
+;----------------------------------------------------------------------------;
+QX16_HDD_SETUP_ACCESS PROC
+	MOV	AL, 0A0H				; ECC, 512 byte sectors, drive 0
+	OUT	QX16_CF_SDH, AL			; write to SDH register
+	MOV	AH, AL				; save expected value
+	NOT	AL					; one's complement (5FH)
+	OUT	QX16_CF_CYLLO, AL			; write to Cylinder Low register
+	IN	AL, QX16_CF_SDH			; read SDH back
+	CMP	AL, AH				; still holds value written to it?
+	MOV	AH, 7					; no: drive parameter activity failed
+	JNE	QX16_HDD_SA_ERR
+	IN	AL, QX16_CF_STAT			; read status byte
+	AND	AL, 0C0H
+	CMP	AL, 40H				; ready and not busy?
+	MOV	AH, 0AAH				; no: drive not ready
+	JNE	QX16_HDD_SA_ERR
+	MOV	AL, 0E0H				; set LBA addressing mode, drive 0
+	OUT	QX16_CF_SDH, AL			; write to the SDH register
+	MOV	AX, DI
+	OUT	QX16_CF_SECNO, AL			; LBA 7-0 into sector register
+	MOV	AL, AH
+	OUT	QX16_CF_CYLLO, AL			; LBA 15-8 into Cylinder Low
+	MOV	AL, 0
+	OUT	QX16_CF_CYLHI, AL			; 0 into Cylinder High
+	INC	AX					; AL = 1
+	OUT	QX16_CF_SECCT, AL			; 1 into sector count register
+	JMP	SHORT QX16_HDD_WAIT_NOT_BSY	; wait till drive is not busy
+QX16_HDD_SA_ERR:
+	STC
+	RET
+QX16_HDD_SETUP_ACCESS ENDP
+
+;----------------------------------------------------------------------------;
+; QX16_HDD_WAIT_NOT_BSY - wait till drive is not busy
+;----------------------------------------------------------------------------;
+; Output:   AL = status byte; CF = timeout (AH = 80H)
+; Clobbers: AX
+;----------------------------------------------------------------------------;
+QX16_HDD_WAIT_NOT_BSY PROC
+	PUSH	CX
+	XOR	CX, CX				; 64K polls
+QX16_HDD_WNB_LOOP:
+	IN	AL, QX16_CF_STAT			; read status byte
+	TEST	AL, 80H				; check BSY bit (clears CF)
+	JZ	QX16_HDD_WNB_DONE			; not busy - done
+	LOOP	QX16_HDD_WNB_LOOP
+	MOV	AH, 80H				; timeout
+	STC
+QX16_HDD_WNB_DONE:
+	POP	CX
+	RET
+QX16_HDD_WAIT_NOT_BSY ENDP
+
+;----------------------------------------------------------------------------;
+; QX16_HDD_READ_SECTOR - read one sector
+;----------------------------------------------------------------------------;
+; Input:    DI = LBA, ES:BX = buffer
+; Output:   BX advanced by 512; CF = error, AH = status
+; Clobbers: AX
+;----------------------------------------------------------------------------;
+QX16_HDD_READ_SECTOR PROC
+	CALL	QX16_HDD_SETUP_ACCESS		; setup drive access parameters
+	JC	QX16_HDD_RD_EXIT
+	MOV	AL, 20H				; write 'read' command
+	OUT	QX16_CF_CMD, AL			;  to drive command register
+	CALL	QX16_HDD_WAIT_NOT_BSY		; wait till drive is not busy
+	JC	QX16_HDD_RD_EXIT
+	PUSH	CX
+	PUSH	DI
+	MOV	DI, BX				; ES:DI = buffer
+	MOV	CX, 512				; one sector
+QX16_HDD_RD_LOOP:
+	IN	AL, QX16_CF_DATA			; read from device data register
+	STOSB
+	LOOP	QX16_HDD_RD_LOOP
+	MOV	BX, DI				; advance buffer pointer
+	POP	DI
+	POP	CX
+	JMP	SHORT QX16_HDD_CHECK_ERR		; test status for error condition
+QX16_HDD_RD_EXIT:
+	RET
+QX16_HDD_READ_SECTOR ENDP
+
+;----------------------------------------------------------------------------;
+; QX16_HDD_WRITE_SECTOR - write one sector
+;----------------------------------------------------------------------------;
+; Input:    DI = LBA, ES:BX = buffer
+; Output:   BX advanced by 512; CF = error, AH = status
+; Clobbers: AX
+;----------------------------------------------------------------------------;
+QX16_HDD_WRITE_SECTOR PROC
+	CALL	QX16_HDD_SETUP_ACCESS		; setup drive access parameters
+	JC	QX16_HDD_WR_EXIT
+	MOV	AL, 30H				; write 'write' command
+	OUT	QX16_CF_CMD, AL			;  to drive command register
+	PUSH	CX
+	XOR	CX, CX				; 64K polls
+QX16_HDD_WAIT_DRQ:
+	IN	AL, QX16_CF_STAT			; read status byte
+	AND	AL, 88H				; mask BSY and DRQ bits
+	CMP	AL, 08H				; DRQ and not BSY?
+	JE	QX16_HDD_WR_GO
+	LOOP	QX16_HDD_WAIT_DRQ
+	POP	CX
+	MOV	AH, 80H				; timeout
+	STC
+QX16_HDD_WR_EXIT:
+	RET
+QX16_HDD_WR_GO:
+	PUSH	SI
+	MOV	SI, BX				; buffer is at ES:BX
+	MOV	CX, 512				; one sector
+QX16_HDD_WR_LOOP:
+	LODS	BYTE PTR ES:[SI]			; AL = next buffer byte
+	OUT	QX16_CF_DATA, AL			; write to drive's data register
+	LOOP	QX16_HDD_WR_LOOP
+	MOV	BX, SI				; advance buffer pointer
+	POP	SI
+	POP	CX
+	CALL	QX16_HDD_WAIT_NOT_BSY		; wait till drive not busy
+	JC	QX16_HDD_WR_EXIT
+						; fall through to error check
+QX16_HDD_WRITE_SECTOR ENDP
+
+;----------------------------------------------------------------------------;
+; QX16_HDD_CHECK_ERR - map ending status (in AL) to an INT 13h code
+;----------------------------------------------------------------------------;
+; Output:   CF = error, AH = 04H (ID not found) / 20H (controller)
+; Clobbers: AX
+;----------------------------------------------------------------------------;
+QX16_HDD_CHECK_ERR PROC
+	IN	AL, QX16_CF_STAT			; read ending status byte
+	TEST	AL, 1					; test status for error condition
+	JZ	QX16_HDD_CE_OK			; return if no error (CF clear)
+	IN	AL, QX16_CF_ERR			; read error register
+	MOV	AH, 4					; ID not found: sector not found
+	TEST	AL, 10H				; check ID not found bit
+	JNZ	QX16_HDD_CE_ERR
+	MOV	AH, 20H				; else general controller failure
+QX16_HDD_CE_ERR:
+	STC
+QX16_HDD_CE_OK:
+	RET
+QX16_HDD_CHECK_ERR ENDP
+
+;----------------------------------------------------------------------------;
+; QX16_HDD_SET_8BIT - enable 8-bit PIO transfers
+;----------------------------------------------------------------------------;
+QX16_HDD_SET_8BIT PROC
+	MOV	AL, 1					; feature: 8-bit mode
+	OUT	QX16_CF_FEAT, AL			; store in feature register
+	MOV	AL, 0EFH				; Set Feature command
+	OUT	QX16_CF_CMD, AL			; write to command register
+	JMP	SHORT QX16_HDD_WAIT_NOT_BSY	; wait till drive is not busy
+QX16_HDD_SET_8BIT ENDP
+
+;----------------------------------------------------------------------------;
+; QX16_HDD_INIT - detect adapter and size the drive
+;----------------------------------------------------------------------------;
+; Probe the adapter (SDH readback), enable 8-bit transfers, and size the
+; drive with IDENTIFY DEVICE: cylinders = LBA total (words 60-61) / 64,
+; clamped to 1024 (32 MB).  Sets BDA HD_COUNT and QX16_CF_CYLS.
+; Input:    DS = BDA
+; Output:   CF = no drive (AH = status)
+; Clobbers: AX
+;----------------------------------------------------------------------------;
+QX16_HDD_INIT PROC
+		ASSUME DS:_BDA
+	PUSHX	CX, DX, DI
+	MOV	AL, 0A0H				; probe: write SDH register
+	OUT	QX16_CF_SDH, AL
+	MOV	AH, AL				; save in AH
+	NOT	AL					; one's complement (5FH)
+	OUT	QX16_CF_CYLLO, AL			; write scratch register
+	IN	AL, QX16_CF_SDH			; read value from SDH register
+	CMP	AL, AH				; compare to value written
+	MOV	AH, 7					; not equal: no hard disk
+	JNE	QX16_HDD_INIT_FAIL
+	CALL	QX16_HDD_SET_8BIT			; feature 8-bit mode
+	JC	QX16_HDD_INIT_ERR
+	MOV	AL, 0ECH				; IDENTIFY DEVICE
+	OUT	QX16_CF_CMD, AL
+	CALL	QX16_HDD_WAIT_NOT_BSY		; wait for data
+	JC	QX16_HDD_INIT_ERR
+	MOV	CX, 120				; discard words 0-59
+	CALL	QX16_HDD_INIT_SINK
+	IN	AL, QX16_CF_DATA			; words 60-61: total LBA sectors
+	MOV	DL, AL
+	IN	AL, QX16_CF_DATA
+	MOV	DH, AL				; DX = total 15-0
+	IN	AL, QX16_CF_DATA
+	MOV	AH, AL				; AH = total 23-16
+	IN	AL, QX16_CF_DATA
+	XCHG	AL, AH				; AX = total 31-16
+	MOV	DI, AX				; save high word (sink clobbers AL)
+	MOV	CX, 388				; discard the rest
+	CALL	QX16_HDD_INIT_SINK
+	MOV	AX, DI				; AX:DX = 32-bit LBA total
+	MOV	CX, 6					; cylinders = total / 64
+QX16_HDD_INIT_DIV:
+	SHR	AX, 1
+	RCR	DX, 1
+	LOOP	QX16_HDD_INIT_DIV
+	TEST	AX, AX				; oversize?
+	JNZ	QX16_HDD_INIT_MAX
+	CMP	DX, 1024				; clamp to 10-bit cylinder count
+	JBE	QX16_HDD_INIT_CYLS
+QX16_HDD_INIT_MAX:
+	MOV	DX, 1024
+QX16_HDD_INIT_CYLS:
+	MOV	QX16_CF_CYLS, DX			; save cylinder count to BDA
+	MOV	BYTE PTR HD_COUNT, 1		; one drive found
+	XOR	AH, AH				; success, CF clear
+	JMP	SHORT QX16_HDD_INIT_ERR
+QX16_HDD_INIT_FAIL:
+	STC						; probe failed
+QX16_HDD_INIT_ERR:
+	POPX	DI, DX, CX
+	RET
+
+QX16_HDD_INIT_SINK:					; discard CX data bytes
+	IN	AL, QX16_CF_DATA
+	LOOP	QX16_HDD_INIT_SINK
+	RET
+QX16_HDD_INIT ENDP
+		ASSUME DS:NOTHING
+
+;----------------------------------------------------------------------------;
+; QX-16 INT 13h - dispatch hard disk (DL bit 7) to CF/IDE, else floppy
+;----------------------------------------------------------------------------;
+QX16_INT_13 PROC
+	TEST	DL, 80H				; hard disk request?
+	JNZ	QX16_HD
+	JMP	NEAR PTR INT_13			; floppy handler in upper 8K
+QX16_INT_13 ENDP
+
+;----------------------------------------------------------------------------;
+; QX-16 INT 13h - Hard Disk Services (CF/IDE)
+;----------------------------------------------------------------------------;
+; Geometry is fixed at 4 heads x 16 sectors/track to match the CP/M side's
+; layout on the shared card; cylinder count from IDENTIFY, clamped to 1024
+; (32 MB max).  LBA = (cyl << 6) | (head << 4) | (sector - 1)
+;
+;	AH = 0 : reset - detect the drive and size it from IDENTIFY
+;	AH = 1 : return status of last operation in AL and AH
+;	AH = 2 : read sectors 	(AL = count, CX/DH = CHS, ES:BX = buffer)
+;	AH = 3 : write sectors
+;	AH = 4 : verify sectors
+;	AH = 8 : get drive parameters (CX/DH/DL)
+;	AH = 5, 0DH, 10H, 11H : format / alt reset / test ready / recal
+;		(accepted for XT fixed-disk tool compatibility)
+;----------------------------------------------------------------------------;
+QX16_HD PROC
+		ASSUME DS:_BDA
+	STI
+	CLD						; forward direction for transfers
+	PUSHX	DS, DI				; save caller registers
+	MOV	DI, SEG _BDA			; DS = BDA
+	MOV	DS, DI
+	CMP	DL, 80H				; only one hard disk (80h)
+	JNE	QX16_HD_BAD
+	CMP	AH, 1					; AH = 1: status of last op
+	JE	QX16_HD_STATUS
+	JB	QX16_HD_RESET			; AH = 0: reset/detect
+	CMP	BYTE PTR HD_COUNT, 0		; drive detected at reset?
+	JE	QX16_HD_BAD
+	CMP	AH, 8					; AH = 8: get parameters
+	JE	QX16_HD_PARAMS
+	CMP	AH, 2
+	JB	QX16_HD_BAD
+	CMP	AH, 4					; AH = 2-4: read/write/verify
+	JBE	QX16_HD_RWV
+	CMP	AH, 5					; AH = 5: format track - meaningless
+	JE	QX16_HD_OK				;  on CF, report success
+	CMP	AH, 0DH				; AH = D: alternate reset
+	JE	QX16_HD_RESET
+	CMP	AH, 10H				; AH = 10: test drive ready
+	JE	QX16_HD_OK				;  (drive presence checked above)
+	CMP	AH, 11H				; AH = 11: recalibrate - no-op
+	JNE	QX16_HD_BAD
+QX16_HD_OK:
+	XOR	AH, AH				; success
+	JMP	SHORT QX16_HD_EXIT_1
+QX16_HD_BAD:
+	MOV	AH, 1					; bad command (1)
+QX16_HD_EXIT_1:
+	MOV	HD_LAST_ST, AH			; save status of last operation
+QX16_HD_EXIT_2:
+	POPX	DI, DS				; restore caller registers
+	CMP	AH, 1					; CF = AH < 1
+	CMC						; invert CF for return
+	IRET_F					; return with current flags
+
+;----------------------------------------------------------------------------;
+; AH = 1: Return status of last operation
+;
+QX16_HD_STATUS:
+	MOV	AL, HD_LAST_ST			; AL = last operation status
+	MOV	AH, AL				; AH = last operation status
+	JMP	SHORT QX16_HD_EXIT_2
+
+;----------------------------------------------------------------------------;
+; AH = 0: Reset - detect the card and size the drive
+;
+QX16_HD_RESET:
+	CALL	QX16_HDD_INIT			; probe, 8-bit mode, IDENTIFY
+	JC	QX16_HD_EXIT_1			; AH = status from init
+	XOR	AH, AH				; success
+	JMP	QX16_HD_EXIT_1
+
+;----------------------------------------------------------------------------;
+; AH = 8: Get drive parameters
+;
+QX16_HD_PARAMS:
+	MOV	CX, QX16_CF_CYLS
+	DEC	CX					; CX = last cylinder
+	XCHG	CH, CL				; CH = cyl 7-0, CL = cyl 9-8
+	ROR	CL, 1
+	ROR	CL, 1					; cyl bits 9-8 -> CL bits 7-6
+	OR	CL, 16				; low 6 bits = sectors per track
+	MOV	DH, 3					; DH = max head
+	MOV	DL, HD_COUNT			; DL = number of drives
+	XOR	AH, AH				; success
+	JMP	QX16_HD_EXIT_1
+
+;----------------------------------------------------------------------------;
+; AH = 2/3/4: Read / Write / Verify - decode CHS, loop over the primitives
+;
+QX16_HD_RWV:
+	PUSHX	DX, CX, BX				; save caller registers
+	MOV	BL, CH				; BL = cyl 7-0
+	MOV	BH, CL
+	ROL	BH, 1
+	ROL	BH, 1
+	AND	BH, 3					; BX = cylinder (10 bits)
+	CMP	BX, QX16_CF_CYLS			; past last cylinder?
+	JAE	QX16_HD_RANGE
+	MOV	DI, BX				; DI = cylinder
+	MOV	BL, CL
+	AND	BL, 3FH				; BL = sector (1-16)
+	JZ	QX16_HD_RANGE
+	DEC	BL					; 0-based sector
+	CMP	BL, 16
+	JAE	QX16_HD_RANGE
+	CMP	DH, 4					; head (0-3)
+	JAE	QX16_HD_RANGE
+	MOV	CL, 6
+	SHL	DI, CL				; DI = cylinder << 6
+	MOV	BH, DH
+	MOV	CL, 4
+	SHL	BH, CL				; BH = head << 4
+	OR	BL, BH
+	MOV	BH, 0
+	OR	DI, BX				; DI = LBA
+	MOV	CH, AH				; CH = function (2/3/4)
+	MOV	CL, AL				; CL = sector count
+	MOV	DL, AL				; DL = count for AL on success
+	TEST	CL, CL
+	JZ	QX16_HD_RANGE			; zero sectors: error
+	XOR	AH, AH
+	MOV	AL, CL
+	DEC	AX					; AX = count - 1
+	ADD	AX, DI				; AX = last LBA of the run
+	JC	QX16_HD_RANGE			; run wraps past the last sector
+	POP	BX					; BX = caller's buffer offset
+	PUSH	BX
+QX16_HD_SECT:
+	CMP	CH, 2					; dispatch to primitive
+	JNE	QX16_HD_NOT_RD
+	CALL	QX16_HDD_READ_SECTOR		; read at DI to ES:BX
+	JMP	SHORT QX16_HD_SECT_END
+QX16_HD_NOT_RD:
+	CMP	CH, 3
+	JNE	QX16_HD_VERIFY
+	CALL	QX16_HDD_WRITE_SECTOR		; write at DI from ES:BX
+	JMP	SHORT QX16_HD_SECT_END
+QX16_HD_VERIFY:
+	CALL	QX16_HDD_SETUP_ACCESS		; setup drive access parameters
+	JC	QX16_HD_SECT_END
+	MOV	AL, 40H				; VERIFY command - no data phase
+	OUT	QX16_CF_CMD, AL
+	CALL	QX16_HDD_WAIT_NOT_BSY		; wait for completion
+	JC	QX16_HD_SECT_END
+	CALL	QX16_HDD_CHECK_ERR		; map ending status
+QX16_HD_SECT_END:
+	JC	QX16_HD_ERR				; AH = status from primitive
+	INC	DI					; next LBA
+	DEC	CL
+	JNZ	QX16_HD_SECT			; loop remaining sectors
+	MOV	AL, DL				; AL = sectors transferred
+	XOR	AH, AH				; success
+QX16_HD_ERR:
+	POPX	BX, CX, DX				; restore caller registers
+	JMP	QX16_HD_EXIT_1
+
+QX16_HD_RANGE:
+	MOV	AH, 4					; sector not found
+	JMP	QX16_HD_ERR
+QX16_HD ENDP
+		ASSUME DS:NOTHING
+
+;----------------------------------------------------------------------------;
+; QX16_BASIC_LOAD - Relocate BASIC from ROM to RAM and execute
+;----------------------------------------------------------------------------;
+; Copies the BASIC image from ROM (F000:QX16_BASIC_IMG) to RAM (2000:0100)
+; and transfers control to it. Called from INT 18h when no bootable disk
+; is found.
+;
+;----------------------------------------------------------------------------;
+QX16_BASIC_SIZE	EQU	1000H			; payload slot size (D000h-E000h)
+QX16_BASIC_SEG	EQU	2000H			; RAM segment for BASIC
+
+QX16_BASIC_LOAD PROC
+	CLD
+	PUSH	CS
+	POP	DS					; DS = F000h (ROM)
+	MOV	AX, QX16_BASIC_SEG
+	MOV	ES, AX				; ES = 2000h (RAM)
+	MOV	SI, OFFSET QX16_BASIC_IMG	; source: ROM image
+	MOV	DI, 0100H				; dest: 2000:0100
+	MOV	CX, QX16_BASIC_SIZE		; byte count
+	REP	MOVSB					; copy ROM -> RAM
+	MOV	DS, AX				; DS = 2000h
+	MOV	SS, AX				; SS = 2000h
+	MOV	ES, AX				; ES = 2000h
+	DB	0EAH					; JMP FAR
+	DW	0100H, QX16_BASIC_SEG		; 2000:0100
+QX16_BASIC_LOAD ENDP
+
+;----------------------------------------------------------------------------;
+; QX-16 INT 71h - Timer Tick Outer Handler (IRQ1 at ~36.41 Hz)
+;----------------------------------------------------------------------------;
+; The QX-16 PIT fires at ~36.41 Hz; the IRQ1 handler divides by 2 to get
+; ~18.21 Hz, matching the IBM PC's 18.2 Hz that DOS expects.
+;  Even ticks: fall through to INT 08h (standard timer handler, does EOI).
+;  Odd ticks:  EOI directly and return.
+;----------------------------------------------------------------------------;
+QX16_INT_71 PROC
+	PUSH	AX
+	PUSH	DS
+	XOR	AX, AX
+	MOV	DS, AX
+			ASSUME DS:_BDA_ABS
+	XOR	BYTE PTR QX16_TICK_DIV_ABS, 1	; toggle divide-by-2 flag
+	JZ	QX16_INT_71_SKIP		; if now 0, skip (odd tick)
+	POP	DS
+	POP	AX
+	INT	08H				; call standard timer handler (does EOI)
+	IRET
+QX16_INT_71_SKIP:
+	MOV	AL, EOI				; End of Interrupt
+	OUT	INT_P0, AL			; EOI to master PIC (port 08h)
+	POP	DS
+	POP	AX
+	IRET
+			ASSUME DS:NOTHING
+QX16_INT_71 ENDP
+
+;----------------------------------------------------------------------------;
+; QX-16 INT 74h - IRQ4 Keyboard Dispatch
+;----------------------------------------------------------------------------;
+; IRQ4 fires from uPD7201 Ch A (keyboard, 1200 bps). Ch B (RS-232) has
+; interrupts disabled (WR1=0) and is handled entirely by polled INT 14h.
+; Probe Ch A RR0 for pending data, dispatch via INT 09h, and loop until
+; drained. Then clear Ch B ext/status latches, EOI the master PIC and
+; return.
+;----------------------------------------------------------------------------;
+QX16_INT_74 PROC
+	PUSH	AX
+	PUSH	BX
+	PUSH	CX
+	PUSH	DX
+	PUSH	SI
+	PUSH	DI
+	PUSH	DS
+	PUSH	ES
+	CLD
+	MOV	AX, SEG _BDA			; DS = BDA (0040h)
+	MOV	DS, AX
+QX16_INT_74_LOOP:
+	XOR	AL, AL
+	OUT	QX16_KB_CMD, AL			; Ch A: pointer -> RR0
+	IN	AL, QX16_KB_CMD			; read Ch A RR0
+	TEST	AL, 01H				; Rx char available?
+	JNZ	QX16_INT_74_KB
+	JMP	SHORT QX16_INT_74_DONE		; Ch A idle - EOI PIC and return
+
+QX16_INT_74_KB:
+	IN	AL, QX16_KB_DATA		; read keyboard byte (clears Rx ready)
+	MOV	DS:[86H], AL			; stash raw QX-16 scancode in BDA
+	MOV	AL, 30H				; WR0: Error Reset
+	OUT	QX16_KB_CMD, AL
+	MOV	AL, 38H				; WR0: Return From Interrupt (Ch A)
+	OUT	QX16_KB_CMD, AL
+	INT	09H				; call keyboard handler to translate and buffer
+	JMP	SHORT QX16_INT_74_LOOP		; check for more data
+
+QX16_INT_74_DONE:
+	MOV	AL, 10H				; WR0: Reset Ext/Status Interrupts on
+	OUT	QX16_SER_CMD, AL			;  Ch B so a latched line transition
+	OUT	QX16_SER_CMD, AL			;  can't hold INT high (twice per spec)
+	TEST	BYTE PTR DS:[18H], 08H		; Pause flag set?
+	JZ	QX16_INT_74_EOI			; no -> normal exit
+	; Pause active: send EOI now, then HLT until unpaused
+	MOV	AL, EOI				; 20h
+	OUT	INT_P0, AL			; EOI to master PIC
+QX16_INT_74_PAUSE:
+	STI					; ensure interrupts enabled (IF cleared by IRET from INT 09h)
+	HLT					; sleep until interrupt
+	NOP					; let interrupt handler complete
+	TEST	BYTE PTR DS:[18H], 08H		; still paused?
+	JNZ	QX16_INT_74_PAUSE		; yes -> keep waiting
+	JMP	SHORT QX16_INT_74_EXIT		; EOI already sent, skip
+
+QX16_INT_74_EOI:
+	MOV	AL, EOI				; 20h
+	OUT	INT_P0, AL			; EOI to master PIC (port 08h)
+QX16_INT_74_EXIT:
+	POP	ES
+	POP	DS
+	POP	DI
+	POP	SI
+	POP	DX
+	POP	CX
+	POP	BX
+	POP	AX
+	IRET
+QX16_INT_74 ENDP
+
+;----------------------------------------------------------------------------;
+; QX-16 INT 1Dh CRTC parameter tables (relocated from the upper 8K)
+;----------------------------------------------------------------------------;
+; POST points IVT[1Dh] at QX16_INT_1D_200 (color monitor) or
+; QX16_INT_1D_400 (mono monitor) per DIP SW5 - see INIT_SW_INT_VECTORS.
+; Both sets share the 40/80/GFX/MDA layout so the O_INT_1D_* mode offsets
+; index either base.
+;----------------------------------------------------------------------------;
+QX16_INT_1D_200		LABEL	BYTE
+QX16_1D_200_40		CRTC	<3FH,28H,30H,35H,1FH,06H,19H,1CH,02H,07H,06H,07H>
+QX16_1D_200_80		CRTC	<7FH,50H,60H,3AH,1FH,06H,19H,1CH,02H,07H,06H,07H>
+QX16_1D_200_GFX		CRTC	<3FH,28H,30H,35H,7FH,06H,64H,70H,02H,01H,06H,07H>
+QX16_1D_200_MDA		CRTC	<7FH,50H,60H,3AH,1FH,06H,19H,1CH,02H,07H,06H,07H>
+QX16_INT_1D_400		LABEL	BYTE
+			CRTC	<34H,28H,2AH,0A2H,19H,00H,19H,19H,02H,0FH,0DH,0EH>
+			CRTC	<69H,50H,54H,0A4H,19H,00H,19H,19H,02H,0FH,0DH,0EH>
+			CRTC	<34H,28H,2AH,0A2H,67H,00H,64H,64H,02H,03H,0DH,0EH>
+			CRTC	<69H,50H,54H,0A4H,19H,00H,19H,19H,02H,0FH,0DH,0EH>
+
+;============================================================================;
+; QX-16 Keyboard Data Handler (INT 09h replacement)
+;============================================================================;
+; Called via INT 09h from QX16_INT_74 after receiving a keyboard byte.
+; Translates QX-16 scancodes to IBM-compatible (ASCII, IBM scancode) pairs
+; and inserts them into the BDA keyboard buffer.
+;
+; The QX-16 HASCI keyboard sends the same scancode regardless of modifier
+; state (like IBM PC). The BIOS checks BDA[17h] modifier flags to select
+; the correct translation table. Modifier make/break codes are 80h-8Fh.
+;
+; Input:  AL = raw QX-16 scancode (also stored at BDA[74h])
+; Output: Key inserted into keyboard buffer, or modifier flags updated.
+;============================================================================;
+INT_09 PROC
+		ASSUME DS:_BDA
+	STI						; enable interrupts
+	CLD
+	PUSHX	AX, BX, CX, DX, DI, SI		; save working registers
+	PUSHX	DS, ES				; save segment registers
+	MOV	AX, SEG _BDA
+	MOV	DS, AX				; DS = BDA segment
+
+	MOV	AL, QX16_KB_RAW			; reload raw scancode from BDA[86h]
+
+
+;----------------------------------------------------------------------------;
+; 1. Modifier make/break codes (80h-8Fh)
+;----------------------------------------------------------------------------;
+	CMP	AL, 80H
+	JB	QX16_KB_NOT_MOD
+	CMP	AL, 8FH
+	JA	QX16_KB_NOT_MOD
+
+	XOR	AH, AH
+	MOV	DI, AX
+	SUB	DI, 80H				; DI = scancode - 80h (0..15)
+	MOV	AH, CS:[DI + QX16_KB_MOD_TBL]	; get mask byte
+	TEST	AL, 01H				; odd = make (press)
+	JNZ	QX16_KB_MOD_MAKE
+
+	; Break (release): AND mask clears the modifier bit
+	AND	KB_FLAGS1, AH
+
+	; Special: Alt release (8Ch) flushes alt-numeric accumulator
+	CMP	AL, 8CH
+	JNE	QX16_KB_DONE
+	MOV	AL, KB_ALT			; accumulated alt-numeric value
+	MOV	KB_ALT, 0			; clear accumulator
+	TEST	AL, AL
+	JZ	QX16_KB_DONE			; nothing accumulated
+	XOR	AH, AH				; AH = 0 (no IBM scancode)
+	JMP	QX16_KB_BUF_INS
+
+QX16_KB_MOD_MAKE:
+	; Make (press): OR mask sets the modifier bit
+	OR	KB_FLAGS1, AH
+QX16_KB_DONE:
+	POPX	ES, DS
+	POPX	SI, DI, DX, CX, BX, AX
+	IRET
+
+QX16_KB_NOT_MOD:
+
+;----------------------------------------------------------------------------;
+; 1a. Pause check - any non-modifier key clears Pause and is discarded
+;----------------------------------------------------------------------------;
+	TEST	KB_FLAGS2, 08H			; Pause active?
+	JZ	QX16_KB_NOT_PAUSED
+	AND	KB_FLAGS2, NOT 08H		; clear Pause flag
+	JMP	QX16_KB_DONE			; discard the key
+QX16_KB_NOT_PAUSED:
+
+;----------------------------------------------------------------------------;
+; 2. Special key checks
+;----------------------------------------------------------------------------;
+
+	; STOP key (73h): Ctrl+STOP = Break, plain STOP = Pause
+	CMP	AL, 73H
+	JNE	QX16_KB_NOT_STOP
+	MOV	BL, KB_FLAGS1
+	AND	BL, 0FH
+	TEST	BL, 04H				; Ctrl held?
+	JZ	QX16_KB_STOP_PAUSE		; no Ctrl -> Pause
+	TEST	BL, 03H				; Shift also held?
+	JNZ	QX16_KB_CHECK_CAD_73		; Ctrl+Shift -> check CAD
+	; Ctrl+Break: clear buffer, set break flag, INT 1Bh
+	MOV	KB_BUF_HD, OFFSET KB_BUF	; head = buffer start
+	MOV	KB_BUF_TL, OFFSET KB_BUF	; tail = buffer start (empty)
+	MOV	BIOS_BREAK, 80H			; set Ctrl+Break flag
+	INT	1BH				; call break handler
+	XOR	AX, AX				; buffer entry (0, 0)
+	JMP	QX16_KB_BUF_INS
+
+QX16_KB_STOP_PAUSE:
+	OR	KB_FLAGS2, 08H			; set Pause flag
+	JMP	QX16_KB_DONE
+
+QX16_KB_CHECK_CAD_73:
+	; Ctrl+Alt+Shift on scancode 73h = warm boot
+	CMP	BL, 0CH				; Ctrl+Alt (bits 2+3)?
+	JB	QX16_KB_NOT_STOP
+	JMP	SHORT QX16_KB_WARM_BOOT
+
+QX16_KB_NOT_STOP:
+
+	; Scancode 6Eh: Ctrl+Alt+Del = reboot, Shift = Print Screen
+	CMP	AL, 6EH
+	JNE	QX16_KB_NOT_6E
+	MOV	BL, KB_FLAGS1
+	AND	BL, 0FH				; isolate modifier bits
+	CMP	BL, 0CH				; Ctrl+Alt (+/- Shift)?
+	JAE	QX16_KB_WARM_BOOT		; yes -> reboot
+	TEST	BL, 03H				; Shift held (no Ctrl/Alt)?
+	JZ	QX16_KB_NOT_6E
+	INT	05H				; Shift+Del = Print Screen
+	JMP	QX16_KB_DONE
+
+QX16_KB_WARM_BOOT:
+	MOV	WARM_FLAG, 1234H		; warm boot flag (skip memory test)
+	JMP	BOOT_WARM
+
+QX16_KB_NOT_6E:
+
+;----------------------------------------------------------------------------;
+; 3. Toggle keys (NumLock, CapsLock)
+;    NumLock on DEC TAB key (0x2F) - same physical position as NumLock on 101-key
+;----------------------------------------------------------------------------;
+	CMP	AL, 2FH				; NumLock (DEC TAB key)
+	JNE	QX16_KB_NOT_NUMLK
+	XOR	KB_FLAGS1, 10H			; toggle NumLock flag (bit 4)
+	JMP	QX16_KB_DONE
+
+QX16_KB_NOT_NUMLK:
+	CMP	AL, 42H				; CapsLock
+	JNE	QX16_KB_NOT_CAPLK
+	XOR	KB_FLAGS1, 40H			; toggle CapsLock flag (bit 6)
+	JMP	QX16_KB_DONE
+
+QX16_KB_NOT_CAPLK:
+
+;----------------------------------------------------------------------------;
+; 4. Send ACK (A1h) to keyboard
+;----------------------------------------------------------------------------;
+	PUSH	AX
+	MOV	CX, 0FFFFH			; timeout counter
+QX16_KB_ACK_WAIT:
+	IN	AL, QX16_KB_CMD			; Ch A RR0
+	TEST	AL, 04H				; Tx buffer empty? (bit 2)
+	LOOPZ	QX16_KB_ACK_WAIT
+	MOV	AL, 0A1H			; ACK byte
+	OUT	QX16_KB_DATA, AL		; send to keyboard
+	POP	AX
+
+;----------------------------------------------------------------------------;
+; 5. Function keys (scancode 00h-0Fh)
+;----------------------------------------------------------------------------;
+	CMP	AL, 0FH
+	JA	QX16_KB_NOT_FUNC
+
+	XOR	AH, AH
+	MOV	DI, AX				; DI = scancode (0-15)
+	MOV	AH, CS:[DI + QX16_KB_FUNC_TBL]	; IBM scancode
+	XOR	AL, AL				; AL = 0 (extended key)
+	CMP	AH, 0FFH
+	JNE	QX16_KB_OK1
+	JMP	QX16_KB_DONE			; no mapping -> ignore
+QX16_KB_OK1:
+
+	; Adjust function key IBM scancode for modifier state
+	CMP	AH, 54H				; already a shifted F-key (SF1/SF2)?
+	JGE	QX16_KB_FUNC_DONE
+	TEST	KB_FLAGS1, 08H			; Alt?
+	JZ	QX16_KB_FUNC_NO_ALT
+	ADD	AH, 2DH			; Alt+F1-F10 offset
+	JMP	SHORT QX16_KB_FUNC_DONE
+QX16_KB_FUNC_NO_ALT:
+	TEST	KB_FLAGS1, 04H			; Ctrl?
+	JZ	QX16_KB_FUNC_NO_CTRL
+	ADD	AH, 23H			; Ctrl+F1-F10 offset
+	JMP	SHORT QX16_KB_FUNC_DONE
+QX16_KB_FUNC_NO_CTRL:
+	TEST	KB_FLAGS1, 03H			; Shift?
+	JZ	QX16_KB_FUNC_DONE
+	ADD	AH, 19H			; Shift+F1-F10 offset
+QX16_KB_FUNC_DONE:
+	JMP	QX16_KB_BUF_INS
+
+QX16_KB_NOT_FUNC:
+
+;----------------------------------------------------------------------------;
+; 6. Arrow/cursor keys (scancode 3Ch-3Fh)
+;----------------------------------------------------------------------------;
+	CMP	AL, 3CH
+	JB	QX16_KB_NOT_ARROW
+	CMP	AL, 3FH
+	JA	QX16_KB_NOT_ARROW
+
+	XOR	AH, AH
+	MOV	DI, AX
+	SUB	DI, 3CH				; DI = scancode - 3Ch (0-3)
+	; Arrow table: base +0, Shift +4, Ctrl +8
+	TEST	KB_FLAGS1, 04H			; Ctrl?
+	JZ	QX16_KB_ARROW_NO_CTRL
+	ADD	DI, 8
+	JMP	SHORT QX16_KB_ARROW_LOOK
+QX16_KB_ARROW_NO_CTRL:
+	TEST	KB_FLAGS1, 03H			; Shift?
+	JZ	QX16_KB_ARROW_LOOK
+	ADD	DI, 4
+QX16_KB_ARROW_LOOK:
+	MOV	AH, CS:[DI + QX16_KB_ARROW_TBL]
+	XOR	AL, AL				; extended key (AL = 0)
+	JMP	QX16_KB_BUF_INS
+
+QX16_KB_NOT_ARROW:
+
+;----------------------------------------------------------------------------;
+; 7. Regular key processing
+;----------------------------------------------------------------------------;
+; Scancodes 15h-2Eh: numpad (handled above), non-numpad fall through
+;   with DI = scancode - 15h (only dead keys reach ASCII tables this way)
+; Scancodes 32h-77h: DI = scancode - 32h for ASCII tables
+; IBM scancode table always uses: raw scancode - 15h (from BDA[74h])
+;----------------------------------------------------------------------------;
+
+	; Ignore scancodes below 15h (10h-14h not used by keyboard)
+	CMP	AL, 15H
+	JNB	QX16_KB_OK2
+	JMP	QX16_KB_DONE
+QX16_KB_OK2:
+
+	; Range 15h-2Eh: numpad keys
+	CMP	AL, 2EH
+	JA	QX16_KB_RANGE2
+
+	XOR	AH, AH
+	MOV	DI, AX
+	SUB	DI, 15H				; DI = scancode - 15h
+
+	; Check if this scancode is a numpad key
+	MOV	AL, CS:[DI + QX16_KB_NUMPAD_ON]	; numpad ON value
+	CMP	AL, 0FFH
+	JE	QX16_KB_ASCII_SEL		; FFh = not numpad, use regular tables
+
+	; Numpad key: AL = ASCII value (digit, +, -, *, /, CR, .)
+
+	; Alt+numpad: accumulate digits, suppress all numpad keys
+	TEST	KB_FLAGS1, 08H			; Alt held?
+	JZ	QX16_KB_NP_MODE
+	SUB	AL, '0'				; convert to digit value
+	CMP	AL, 10				; valid digit 0-9?
+	JB	QX16_KB_OK3
+	JMP	QX16_KB_DONE			; no: suppress non-digit numpad keys
+QX16_KB_OK3:
+	; Accumulate: KB_ALT = KB_ALT * 10 + digit
+	MOV	CL, AL				; save digit in CL
+	MOV	AL, KB_ALT			; current accumulator
+	MOV	BL, 10
+	MUL	BL				; AX = old * 10 (clobbers AH)
+	ADD	AL, CL				; + new digit
+	MOV	KB_ALT, AL			; store
+	JMP	QX16_KB_DONE
+
+QX16_KB_NP_MODE:
+	; Ctrl+numpad: ctrl-cursor variants (Ctrl+Home/PgUp/etc.)
+	TEST	KB_FLAGS1, 04H			; Ctrl held?
+	JZ	QX16_KB_NP_NOCTRL
+	MOV	AL, CS:[DI + QX16_KB_NUMPAD_CTRL]
+	CMP	AL, 0FFH
+	JNE	QX16_KB_NP_CTRL_OK
+	JMP	QX16_KB_DONE			; no Ctrl mapping
+QX16_KB_NP_CTRL_OK:
+	CMP	AL, 40H
+	JB	QX16_KB_NP_ON			; < 40h = operator ASCII, use digit path
+	MOV	AH, AL				; AH = IBM ctrl-cursor scancode
+	XOR	AL, AL				; AL = 0 (extended key)
+	JMP	QX16_KB_BUF_INS
+
+QX16_KB_NP_NOCTRL:
+	; NumLock XOR Shift: determine digit vs cursor mode
+	MOV	BL, KB_FLAGS1
+	TEST	BL, 03H			; Shift held?
+	JZ	QX16_KB_NP_NO_SHIFT
+	XOR	BL, 10H			; invert NumLock if Shift held
+QX16_KB_NP_NO_SHIFT:
+	TEST	BL, 10H			; effective NumLock state
+	JNZ	QX16_KB_NP_ON			; ON -> digits
+	; OFF -> cursor (fall through)
+
+QX16_KB_NP_OFF:
+	; Cursor mode: look up NUMPAD_OFF table
+	MOV	AL, CS:[DI + QX16_KB_NUMPAD_OFF]
+	CMP	AL, 0FFH
+	JNE	QX16_KB_OK4
+	JMP	QX16_KB_DONE			; no cursor mapping
+QX16_KB_OK4:
+	CMP	AL, 40H
+	JB	QX16_KB_NP_ON			; < 40h = operator ASCII, use digit path
+	; >= 40h = IBM cursor scancode (Ins/Del/Home/End/arrows/PgUp/PgDn)
+	MOV	AH, AL				; AH = IBM scancode
+	XOR	AL, AL				; AL = 0 (extended key)
+	JMP	QX16_KB_BUF_INS
+
+QX16_KB_NP_ON:
+	; Digit mode: AL has ASCII from NUMPAD_ON (or operator from NUMPAD_OFF)
+	MOV	AH, CS:[DI + QX16_KB_IBM_SCAN_TBL]
+	CMP	AH, 0FFH
+	JNE	QX16_KB_OK5
+	JMP	QX16_KB_DONE
+QX16_KB_OK5:
+	JMP	SHORT QX16_KB_BUF_INS
+
+QX16_KB_RANGE2:
+	; Range 32h-77h: space bar, upper rows, numbers, etc.
+	CMP	AL, 32H
+	JNB	QX16_KB_OK6
+	JMP	QX16_KB_DONE			; 30h-31h: unused (2Fh=NumLock caught earlier)
+QX16_KB_OK6:
+	CMP	AL, 77H
+	JNA	QX16_KB_OK7
+	JMP	QX16_KB_DONE			; 78h+: not mapped
+QX16_KB_OK7:
+
+	XOR	AH, AH
+	MOV	DI, AX
+	SUB	DI, 32H				; DI = scancode - 32h
+
+QX16_KB_ASCII_SEL:
+;----------------------------------------------------------------------------;
+; Select ASCII table based on modifier state
+;----------------------------------------------------------------------------;
+	TEST	KB_FLAGS1, 04H			; Ctrl?
+	JNZ	QX16_KB_USE_CTRL
+	TEST	KB_FLAGS1, 03H			; Shift?
+	JNZ	QX16_KB_DO_SHIFT
+
+	; No Ctrl, no Shift -- use unshifted table
+	MOV	AL, CS:[DI + QX16_KB_UNSHIFT_TBL]
+	JMP	SHORT QX16_KB_CAPS_CHK
+
+QX16_KB_DO_SHIFT:
+	MOV	AL, CS:[DI + QX16_KB_SHIFT_TBL]
+	JMP	SHORT QX16_KB_CAPS_CHK
+
+QX16_KB_USE_CTRL:
+	MOV	AL, CS:[DI + QX16_KB_CTRL_TBL]
+	JMP	SHORT QX16_KB_GOT_ASCII
+
+QX16_KB_CAPS_CHK:
+;----------------------------------------------------------------------------;
+; CapsLock: toggle case for alphabetic characters only
+;----------------------------------------------------------------------------;
+	TEST	KB_FLAGS1, 40H			; CapsLock active?
+	JZ	QX16_KB_GOT_ASCII
+	CMP	AL, 'A'
+	JB	QX16_KB_GOT_ASCII
+	CMP	AL, 'Z'
+	JBE	QX16_KB_CAPS_FLIP
+	CMP	AL, 'a'
+	JB	QX16_KB_GOT_ASCII
+	CMP	AL, 'z'
+	JA	QX16_KB_GOT_ASCII
+QX16_KB_CAPS_FLIP:
+	XOR	AL, 20H				; toggle case (A<->a)
+
+QX16_KB_GOT_ASCII:
+	; AL = ASCII code (or FFh = no mapping)
+	CMP	AL, 0FFH
+	JNE	QX16_KB_OK8
+	JMP	QX16_KB_DONE
+QX16_KB_OK8:
+
+	; Look up IBM scancode (always base 15h from raw scancode)
+	MOV	BL, QX16_KB_RAW			; raw QX-16 scancode (BDA[86h])
+	XOR	BH, BH
+	SUB	BL, 15H
+	JNB	QX16_KB_OK9
+	JMP	QX16_KB_DONE			; scancode < 15h (shouldn't happen here)
+QX16_KB_OK9:
+	MOV	AH, CS:[BX + QX16_KB_IBM_SCAN_TBL]
+	CMP	AH, 0FFH
+	JNE	QX16_KB_OK10
+	JMP	QX16_KB_DONE			; no IBM scancode -> ignore key
+QX16_KB_OK10:
+	; Fall through to buffer insert
+
+;----------------------------------------------------------------------------;
+; Insert AX (AL=ASCII, AH=IBM scancode) into keyboard buffer
+; Uses the circular buffer at BDA[1Eh-3Dh].
+;----------------------------------------------------------------------------;
+QX16_KB_BUF_INS:
+	MOV	DI, KB_BUF_TL			; DI = buffer tail pointer
+	LEA	BX, [DI+2]			; BX = next position candidate
+	CMP	BX, KB_BUF_END_B		; past end of buffer?
+	JB	QX16_KB_BUF_CHK
+	MOV	BX, OFFSET KB_BUF		; wrap to buffer start
+QX16_KB_BUF_CHK:
+	CMP	BX, KB_BUF_HD			; next == head? (buffer full)
+	JE	QX16_KB_BUF_FULL
+	MOV	[DI], AX			; store word at tail
+	MOV	KB_BUF_TL, BX			; advance tail pointer
+	JMP	QX16_KB_DONE
+
+QX16_KB_BUF_FULL:
+	; Buffer full: beep - toggle the speaker gate through the port-18h shadow
+	PUSH	AX
+	MOV	AL, QX16_SYS_SHADOW		; persistent port-18h state
+	OR	AL, 04H				; + speaker gate on
+	OUT	QX16_SYS_CTRL, AL
+	MOV	CX, 1FFFH
+QX16_KB_BEEP_DLY:
+	LOOP	QX16_KB_BEEP_DLY
+	MOV	AL, QX16_SYS_SHADOW		; speaker off - restore persistent state
+	OUT	QX16_SYS_CTRL, AL
+	POP	AX
+	JMP	QX16_KB_DONE
+		ASSUME DS:BIOS
+
+INT_09 ENDP
+
+;----------------------------------------------------------------------------;
+; BASIC ROM image
+;----------------------------------------------------------------------------;
+; This stub is the default image. It gets copied to 2000:0100 and executed
+; by QX16_BASIC_LOAD. If the post-build step patches in the real BASIC
+; binary, this stub is overwritten. If not, the stub runs.
+;
+; Stub must be position-independent (assembled at D000h, runs at 0100h).
+;----------------------------------------------------------------------------;
+		ORG	0D000H
+QX16_BASIC_IMG	LABEL BYTE
+
+	CALL	QX16_BASIC_STUB_STR		; push address of string (PIC)
+	DB	13, 10
+	DB	'No BASIC image in ROM.', 13, 10, 0
+QX16_BASIC_STUB_STR:
+	POP	SI					; SI = runtime address of message
+QX16_BASIC_STUB_PRINT:
+	LODSB
+	TEST	AL, AL
+	JZ	QX16_BASIC_STUB_HALT
+	MOV	AH, 0EH
+	MOV	BX, 0007H				; page 0, white on black
+	INT	10H
+	JMP	QX16_BASIC_STUB_PRINT
+QX16_BASIC_STUB_HALT:
+	HLT
+	JMP	QX16_BASIC_STUB_HALT
+
+			ENDIF						; ARCH_QX16
 
 ;----------------------------------------------------------------------------;
 ; F000:E000: Top of BIOS ROM 8K segment
@@ -3354,17 +5441,29 @@ CPU_TEST_PASS:
 ; [2] Disable non-maskable interrupts (NMIs)
 ;----------------------------------------------------------------------------;
 DISABLE_NMI:
+			IF ARCH_TYPE NE ARCH_QX16
 	OUT	NMI_R0, AL			; write AL = 0 to NMI register port
+			ENDIF
 
 ;----------------------------------------------------------------------------;
 ; [3] Set Zero Page Register for DMA channels 0 and 1
 ;----------------------------------------------------------------------------;
+			IF ARCH_TYPE EQ ARCH_QX16
+	MOV	AL, 03H			; timer gates on (bits 0,1) - POST [10] tests the PIT
+	OUT	QX16_SYS_CTRL, AL
+	XOR	AL, AL			; AL = 0
+			ELSE
 	OUT	DMA_P_C1, AL 		; AL = high nibble of segment for DMA (0)
+			ENDIF
 
 ;----------------------------------------------------------------------------;
 ; [4] Disable MDA/CGA adapters (for now)
 ;----------------------------------------------------------------------------;
 INIT_VIDEO:
+			IF ARCH_TYPE EQ ARCH_QX16
+	MOV	DX, QX16_VRAM_MAP
+	OUT	DX, AL			; unmap VRAM
+			ENDIF
 	MOV	DX, CGA_CTRL		; DX = 03D8H
 	OUT	DX, AL 			; send Disable to CGA Mode Select Register
 	INC	AX 				; clear MDA control, disable video signal
@@ -3384,9 +5483,15 @@ POST_FLAG_DONE:
 ;----------------------------------------------------------------------------;
 ; Read PIT for seed of random pithy tagline
 ;----------------------------------------------------------------------------;
+				IF ARCH_TYPE EQ ARCH_QX16
+	XOR	AL, AL			; register 0 = Seconds
+	OUT	QX16_RTC_ADDR, AL		; select RTC register (port 3Dh)
+	IN	AL, QX16_RTC_DATA		; read seconds BCD (port 3Ch)
+				ELSE
 	DEC	AX				; Counter 0, Latch (00b)
 	OUT	PIT_CTRL, AL		; write command to CTC
 	IN	AL, PIT_CH0			; read low byte of Counter 0 latch
+				ENDIF
 	AND	AL, MASK GRND		; use only two least sig bits
 	OR	BP, AX			; save to low bits of BP
 			ENDIF
@@ -3415,8 +5520,10 @@ RESET_PPI:
 ;----------------------------------------------------------------------------;
 ; Set up PPI port B
 ;
+			IF ARCH_TYPE NE ARCH_QX16
 	MOV	AL, PPI_B_BOOT		; KB hold low+disable, NMI on, spkr off
 	OUT	PPI_B, AL			; send to 8255 Port B
+			ENDIF
 
 			IF ARCH_TYPE EQ ARCH_TD3300
 			IF ARCH_SUB_TYPE EQ ARCH_NEST
@@ -3507,8 +5614,13 @@ CHECKSUM_ROM:
 			ASSUME DS:BIOS
 	INC	BX				; on failure, 2 short and 2 long beeps
 	MOV	DS, DX			; DS to 0F000h BIOS segment
+				IF ARCH_TYPE EQ ARCH_QX16
+	MOV	SI, 0C000H			; offset to top of 16K ROM
+	MOV	CH, HIGH KBW < 16 >	; checksum 16KB (in 2 byte words)
+				ELSE
 	MOV	SI, OFFSET BIOS_TOP 	; offset to top of BIOS ROM
 	MOV	CH, HIGH KBW < 8 >	; checksum 8KB (in 2 byte words)
+				ENDIF
 CHECKSUM:
 	LODSW 				; next two bytes into AL and AH
 	ADD	DL, AL			; DL = running checksum
@@ -3553,8 +5665,13 @@ INIT_DMA1:
 						;   Mode: 2 Rate Gen, BCD: 0
 	MOV	DX, LOW PIT_CH1		; DX = PIT channel 1
 		ELSE
+		IF ARCH_TYPE EQ ARCH_QX16
+	MOV	AL, PIT_CW <2, 11B, 2>	; Counter 2, R/W both bytes, Mode 2
+	MOV	DX, LOW PIT_CH2		; DX = PIT channel 2
+		ELSE
 	MOV	AL, PIT_CW <0, 11B, 2>	; if no DRAM refresh, test timer 0 instead
 	MOV	DX, LOW PIT_CH0		; DX = PIT channel 0
+		ENDIF
 		ENDIF
 	OUT	PIT_CTRL, AL		; set Counter mode
 	OUT	DX, AL			; set low byte (any value)
@@ -3571,7 +5688,11 @@ INIT_PIT1_TEST_READ:
 		IF DRAM_REFRESH GT 0	; is DRAM refresh enabled?
 	MOV	AL, PIT_CW <1,0>		; latch Counter 1 command
 		ELSE
+		IF ARCH_TYPE EQ ARCH_QX16
+	MOV	AL, PIT_CW <2,0>		; QX-16: latch Counter 2
+		ELSE
 	MOV	AL, PIT_CW <0,0>		; latch Counter 0 command
+		ENDIF
 		ENDIF
 	OUT	PIT_CTRL, AL		; write command to CTC
 	IN	AL, DX			; read timer LSB
@@ -3595,9 +5716,12 @@ INIT_PIT1_TEST_DONE:
 ; [9B] 8253 PIT Programmable Interval Timer Initialization Channel 1
 ;----------------------------------------------------------------------------;
 ; Counter 1 - DRAM Refresh
+;
+; QX-16: skipped - PIT-0 channel 1 is unused on this platform.
 ;----------------------------------------------------------------------------;
+			IF ARCH_TYPE NE ARCH_QX16
 INIT_PIT1:
-			IF DRAM_REFRESH GT 0FFH
+				IF DRAM_REFRESH GT 0FFH
 ;----------------------------------------------------------------------------;
 ; Program PIT with H/L bytes
 ;
@@ -3608,7 +5732,7 @@ INIT_PIT1:
 	OUT	PIT_CTRL, AL		; set Counter mode
 		ENDIF
 
-			ELSE
+				ELSE
 ;----------------------------------------------------------------------------;
 ; Program PIT with single byte
 ;
@@ -3617,7 +5741,8 @@ INIT_PIT1:
 						;   Mode(M): 2 (Rate Gen), BCD: 0 (Binary)
 	OUT	PIT_CTRL, AL		; set Counter mode
 
-			ENDIF
+				ENDIF
+			ENDIF			; ARCH_TYPE NE ARCH_QX16
 
 ;----------------------------------------------------------------------------;
 ; [12] Reset, Clear and test DMA Offset and Block Size Registers
@@ -3629,7 +5754,11 @@ INIT_PIT1:
 
 			IF POST_TEST_DMA EQ 1
 	MOV	AH, 8				; test 8 ports
+				IF ARCH_TYPE EQ ARCH_QX16
+	MOV	DX, DMA_0_A			; QX-16: DMA1 base = 40H
+				ELSE
 	CWD					; starting at port 00H
+				ENDIF
 	CALL_NS  PORT_TEST		; ZF and CX = 0 if pass, NZ if failed
 	MOV	BL, BEEP_SL <4,2>		; beep pattern (4 short, 2 long)
 	JNZ	HALT_ERROR
@@ -3678,7 +5807,9 @@ DMA_PASS:
 	OUT	DMA_CMD, AL 		; write to DMA Command Register
 	MOV	CL, 3				; Set mode on Channels 1-3 for [13D]
 						;  (and I/O delay between OUTs)
+			IF ARCH_TYPE NE ARCH_QX16
 	OUT	DMA_MASK, AL		; clear mask (enable) on all channels
+			ENDIF
 
 ;----------------------------------------------------------------------------;
 ; [13D] Set default Mode for DMA Channels 1-3
@@ -3741,20 +5872,24 @@ INIT_EXP_CHASSIS_DONE:
 ;----------------------------------------------------------------------------;
 			ASSUME DS:_BDA_ABS, ES:_IVT
 BASE_RAM_TEST:
+			IF ARCH_TYPE NE ARCH_QX16
 	IN	AL, PPI_B 				; AL = PB0 flags
 	OR	AL, MASK PBIO OR MASK PBPC	; disable RAM parity and I/O ch. flags
 	OUT	PPI_B, AL
+			ENDIF
 	XCHG	AX, CX				; AX = 0 = MEM_CHECK pattern and
 	MOV	DS, AX				; DS = IVT segment 0000
 	MOV	SI, OFFSET WARM_FLAG_ABS	; SI = warm boot flag offset
 	MOV	DX, [SI]				; save warm boot flag
 	CALL_NS  MEM_CHECK			; clear memory and parity bits
 	JNZ	BASE_RAM_ERROR
+			IF ARCH_TYPE NE ARCH_QX16
 	IN	AL, PPI_B				; read PPI channel B
 	OR	AL, MASK PBPC 			; clear MB RAM parity flag only
 	OUT	PPI_B, AL
 	AND	AL, NOT MASK PBPC 		; enable MB RAM parity for test
 	OUT	PPI_B, AL
+			ENDIF
 	CALL_NS  MEM_ADDR_TEST			; test address lines
 	JZ	BASE_RAM_ZERO			; continue if no errors
 BASE_RAM_ERROR:
@@ -3801,6 +5936,50 @@ BASE_RAM_TEST_DONE:
 ;----------------------------------------------------------------------------;
 ; [19] 8259A PIC Interrupt controller Initialization
 ;----------------------------------------------------------------------------;
+			IF ARCH_TYPE EQ ARCH_QX16
+;----------------------------------------------------------------------------;
+; QX-16: Dual 8259A PIC - Master (08h/09h) + Slave (0Ch/0Dh)
+;----------------------------------------------------------------------------;
+; Master PIC:
+;   ICW1: 15h - Edge triggered, interval 4, cascade mode, ICW4 needed
+;   ICW2: 70h - Vector base INT 70h
+;   ICW3: 80h - Slave attached on IRQ7
+;   ICW4: 11h - 8086 mode, Special Fully Nested Mode (SFNM)
+;----------------------------------------------------------------------------;
+	MOV	DL, LOW INT_P0		; DX = Master PIC Port 0
+	MOV	AL, ICW1 <1,0,1,0,1>	; ICW1 - edge, cascade, ICW4 needed
+	OUT	DX, AL
+	INC	DX				; DX = Master PIC Port 1
+	MOV	AL, ICW2 <0EH>		; ICW2 - vector base INT 70h
+	OUT	DX, AL
+	MOV	AL, 80H			; ICW3 - slave on IRQ7
+	OUT	DX, AL
+	MOV	AL, ICW4 <1,0,0,1>	; ICW4 - SFNM, not buffered, 8086
+	OUT	DX, AL
+
+;----------------------------------------------------------------------------;
+; Slave PIC:
+;   ICW1: 15h - Same as master
+;   ICW2: 78h - Vector base INT 78h
+;   ICW3: 07h - Slave ID = 7 (connected to master IRQ7)
+;   ICW4: 11h - 8086 mode, Special Fully Nested Mode (SFNM)
+;----------------------------------------------------------------------------;
+	MOV	DL, LOW QX16_PIC2_P0	; DX = Slave PIC Port 0
+	MOV	AL, ICW1 <1,0,1,0,1>	; ICW1 - same as master
+	OUT	DX, AL
+	INC	DX				; DX = Slave PIC Port 1
+	MOV	AL, ICW2 <0FH>		; ICW2 - vector base INT 78h
+	OUT	DX, AL
+	MOV	AL, 07H			; ICW3 - slave ID = 7
+	OUT	DX, AL
+	MOV	AL, ICW4 <1,0,0,1>	; ICW4 - SFNM, not buffered, 8086
+	OUT	DX, AL
+	MOV	AL, 0FFH			; mask all slave interrupts
+	OUT	DX, AL
+	MOV	DL, LOW INT_IMR		; DX = Master IMR (09h) for code below
+	MOV	AH, 1
+			ELSE
+;----------------------------------------------------------------------------;
 ; PIC chip Initialization as follows:
 ;
 ; ICW1:
@@ -3829,7 +6008,7 @@ BASE_RAM_TEST_DONE:
 	OUT	DX, AL
 	INC	AX				; AL = ICW4 <0,2,0,1> - Port 1
 	OUT	DX, AL
-
+			ENDIF
 			IF POST_TEST_PIC_REG EQ 1
 ;----------------------------------------------------------------------------;
 ; [22] 8259A PIC Test
@@ -3855,8 +6034,13 @@ PIC_REG_PASS:
 ; - Set up test interrupt handler for all interrupts
 ;
 PIC_INT_TEST:
+				IF ARCH_TYPE EQ ARCH_QX16
+	MOV	CL, 10H			; QX-16: 16 vectors (INT 70h-7Fh)
+	MOV	DI, 70H*4			; DI = IVT[INT 70h]
+				ELSE
 	MOV	CL, 1FH			; 0 - 1EH BIOS vectors (LOW L_VECTOR_TABLE)
 	XOR	DI, DI			; DI = beginning to IVT
+				ENDIF
 PIC_VECT_TMP_LOOP:
 	MOV	AX, OFFSET INT_IRQ	; offset for handler
 	STOSW					; write to IVT (ES=0000 from CPU_REG_TEST)
@@ -3885,7 +6069,27 @@ PIC_VECT_TMP_LOOP:
 			ENDIF			; IF POST_TEST_PIC_INT EQ 1
 
 PIC_INT_PASS:
-
+			IF ARCH_TYPE EQ ARCH_QX16
+;----------------------------------------------------------------------------;
+; [23] QX-16 Timer Initialization
+;----------------------------------------------------------------------------;
+; System Tick: Timer 1 Channel 2
+;   Control: B4h = Ch2, LSB+MSB, Mode 2 (rate gen), binary
+;   Divisor: D636h (54,838) -> 1,996,800/54,838 = ~36.41 Hz
+;   IRQ1 handler divides by 2 for ~18.21 Hz visible rate
+;----------------------------------------------------------------------------;
+	MOV	AL, 03H			; timer gates on (bits 0,1), speaker off
+	OUT	QX16_SYS_CTRL, AL		; enable the timer gates
+	MOV	QX16_SYS_SHADOW_ABS, AL	; seed port-18h shadow (DS=0; survives [15])
+	MOV	AL, PIT_CW <2, 11B, 2>	; Ch2, R/W LSB+MSB, Mode 2
+	OUT	PIT_CTRL, AL		; Timer 1 control
+	PUSH	CS				; I/O delay and set up for DS = CS below
+	MOV	AL, 36H			; divisor low byte (D636h)
+	OUT	PIT_CH2, AL			; Timer 1 Ch2 data (port 02h)
+	POP	DS				; I/O delay and set DS = CS
+	MOV	AL, 0D6H			; divisor high byte
+	OUT	PIT_CH2, AL			; Timer 1 Ch2 data (port 02h)
+			ELSE
 ;----------------------------------------------------------------------------;
 ; [23] Setup Channel #0 on 8253 timer chip.
 ;----------------------------------------------------------------------------;
@@ -3911,7 +6115,7 @@ PIC_INT_PASS:
 	OUT	PIT_CH0, AL	  		; send low byte
 	POP	DS				; I/O delay and set DS = CS
 	OUT	PIT_CH0, AL 		; send high byte
-
+			ENDIF
 ;----------------------------------------------------------------------------;
 ; [25] Setup default BIOS interrupt vectors (00h - 01Eh)
 ;----------------------------------------------------------------------------;
@@ -3931,10 +6135,50 @@ BIOS_INT_VECTORS_LOOP:
 	STOSW 				; write BIOS/CS segment
 	LOOP	BIOS_INT_VECTORS_LOOP	; loop and set CX = 0
 
+			IF ARCH_TYPE EQ ARCH_QX16
+;----------------------------------------------------------------------------;
+; QX-16: Set up hardware IRQ vectors at INT 70h-7Fh
+;----------------------------------------------------------------------------;
+; INT 71h (timer), INT 74h (keyboard), INT 76h (FDC) are set here;
+; others are IRET stubs.
+;----------------------------------------------------------------------------;
+	MOV	DI, OFFSET IVT_70			; DI = INT 70h in IVT
+	MOV	CL, 16				; 16 vectors
+QX16_HW_IVT_LOOP:
+	MOV	WORD PTR ES:[DI], OFFSET INT_RET ; default to IRET
+	MOV	WORD PTR ES:[DI+2], AX
+	ADD	DI, 4
+	LOOP	QX16_HW_IVT_LOOP
+
+	MOV	DI, OFFSET IVT_71
+	MOV	WORD PTR ES:[DI], OFFSET QX16_INT_71 ; IRQ1, timer
+
+	MOV	DI, OFFSET IVT_74
+	MOV	WORD PTR ES:[DI], OFFSET QX16_INT_74 ; IRQ4, keyboard/RS232
+
+	MOV	DI, OFFSET IVT_76
+	MOV	WORD PTR ES:[DI], OFFSET INT_0E	; IRQ6, FDC
+
+;----------------------------------------------------------------------------;
+; QX-16: select INT 1Dh CRTC parameter table base by monitor type (DIP SW5)
+;   SW5 = mono  (bit 4 clear) -> 400-line table (QX16_INT_1D_400)
+;   SW5 = color (bit 4 set)   -> 200-line table (QX16_INT_1D_200, default)
+;----------------------------------------------------------------------------;
+	IN	AL, QX16_SYS_CTRL			; read DIP switches (port 18h)
+	TEST	AL, 10H				; SW5 (bit 4): 0 = mono monitor
+	JNZ	QX16_INT_1D_SET					; color monitor -> keep 200-line table
+	MOV	WORD PTR ES:[IVT_1D], OFFSET QX16_INT_1D_400
+QX16_INT_1D_SET:
+			ENDIF
+
 ;----------------------------------------------------------------------------;
 ; Unmask Timer IRQ 0
 ;
-	MOV	AL, NOT MASK IRQ0		; OCW1 - unmask timer
+			IF ARCH_TYPE EQ ARCH_QX16
+	MOV	AL, NOT MASK IRQ1		; OCW1 - unmask timer (IRQ1 on QX-16)
+			ELSE
+	MOV	AL, NOT MASK IRQ0		; OCW1 - unmask timer (IRQ0 on IBM PC)
+			ENDIF
 	OUT	DX, AL			; write IMR to PIC
 
 			IF BASIC_ROM EQ 1
@@ -3977,6 +6221,14 @@ CHECK_BASIC_ROM:
 	XCHG	AX, SI 				; AX = BASIC SEG
 	STOSW						; write to IVT
 INIT_ROM_BASIC_DONE:
+			ENDIF
+
+			IF ARCH_TYPE EQ ARCH_QX16
+;----------------------------------------------------------------------------;
+; QX-16: Set INT 18h to BASIC loader
+;----------------------------------------------------------------------------;
+	MOV	DI, OFFSET IVT_18
+	MOV	WORD PTR ES:[DI], OFFSET QX16_BASIC_LOAD
 			ENDIF
 
 ;----------------------------------------------------------------------------;
@@ -4040,7 +6292,11 @@ CPU_TYPE_DONE:
 ; EQUIP_FLAGS: LPT:2,X1:1,GAM:1,COM:3,DMA:1,FLP:2,VID:2,MBRAM:2,FPU:1,IPL:1
 ;----------------------------------------------------------------------------;
 GET_SW_SETTINGS:
+			IF ARCH_TYPE EQ ARCH_QX16
+	IN	AL, QX16_SYS_CTRL			; read DIP switches
+			ELSE
 	IN	AL, PPI_B 				; read Port B register
+			ENDIF
 	PUSH	AX					; save original switches, AH = 0
 
 		IF ARCH_TYPE EQ ARCH_5150
@@ -4128,7 +6384,38 @@ SETTINGS_FE2010_1:
 	OR	AL, EQFLAGS <,,,,,SW1_FLP AND 1,,,1>; set FPU: 1, defaults and SW1_FLP
 							;   FD: 00b=1 drive, 01b=2 drives
 
-		ELSE                          ; not ARCH_5150 OR ARCH_FE2010
+		ELSE
+		IF ARCH_TYPE EQ ARCH_QX16
+;----------------------------------------------------------------------------;
+; QX-16: Decode video mode from DIP switches.
+; Switches are inverted (ON=0 bit, OFF=1 bit).
+;----------------------------------------------------------------------------;
+SETTINGS_QX16:
+	AND	AL, 70H				; isolate bits 4,5,6 (SW5,SW6,SW7)
+	JZ	QX16_VID_MDA			; 00h = native video -> treat as MDA + mono
+	CMP	AL, 60H				; 60h = MDA
+	JE	QX16_VID_MDA
+	TEST	AL, 20H				; bit 5 set = CGA 40 col
+	MOV	AL, LOW EQFLAGS <,,,,,SW1_FLP,VID_CGA80,,1>
+	JZ	QX16_CHK_SW3			; ZF from TEST: bit 5 clear = CGA 80
+	MOV	AL, LOW EQFLAGS <,,,,,SW1_FLP,VID_CGA40,,1>
+	JMP	SHORT QX16_CHK_SW3
+QX16_VID_MDA:
+	MOV	AL, LOW EQFLAGS <,,,,,SW1_FLP,VID_MDA,,1>
+
+;----------------------------------------------------------------------------;
+; QX-16: DIP SW3 selects floppy count - ON (default) = 2, OFF = 1 (QX-16HD)
+;----------------------------------------------------------------------------;
+QX16_CHK_SW3:
+	MOV	AH, AL				; save equip byte
+	IN	AL, QX16_SYS_CTRL			; re-read DIP switches
+	TEST	AL, 04H				; SW3 (bit 2): OFF (1) = single drive
+	MOV	AL, AH				; AL = equip byte
+	MOV	AH, 0				; keep AH = 0 (MOV spares TEST flags)
+	JZ	SETTINGS_DONE			; SW3 ON (0) = 2 drives
+	AND	AL, NOT MASK FLP		; force floppy count field to 1 drive
+
+		ELSE					; not ARCH_5150 OR ARCH_FE2010 OR ARCH_QX16
 		IF ARCH_TYPE EQ ARCH_EHB OR ARCH_TYPE EQ ARCH_BOOK88 OR ARCH_TYPE EQ ARCH_CPQ
 		;IF ARCH_TYPE EQ ARCH_EHB OR ARCH_TYPE EQ ARCH_BOOK88
 		; TODO: better way to force DIP switches
@@ -4185,6 +6472,7 @@ MAX_RAM_AUTO_DONE:
 MAX_RAM_AUTO_SETUP ENDP
 			ENDIF
 
+		ENDIF					; not ARCH_TYPE EQ ARCH_QX16
 		ENDIF					; not ARCH_TYPE EQ ARCH_EHB
 		ENDIF					; not ARCH_TYPE EQ ARCH_FE2010
 		ENDIF					; not ARCH_TYPE EQ ARCH_5150
@@ -4218,7 +6506,9 @@ SETTINGS_SAVE:
 
 	XCHG	AX, DX				; save EQUIP_FLAGS to DL for later
 	POP	AX					; AL = original settings, AH = 0
+			IF ARCH_TYPE NE ARCH_QX16
 	OUT	PPI_B, AL				; restore original settings
+			ENDIF
 
 			IF ARCH_SUB_TYPE EQ ARCH_VEN888
 ;----------------------------------------------------------------------------;
@@ -4250,12 +6540,16 @@ SETTINGS_SAVE:
 ;
 ; A video option ROM should set the BDA video type flag to a non-zero value
 ; If the flag is still 0 afterwards, no ROMs loaded successfully.
+;
+; QX-16: skipped - C000-C800 is the GLaBIOS ROM itself, nothing to scan.
 ;----------------------------------------------------------------------------;
+			IF ARCH_TYPE NE ARCH_QX16
 	MOV	AX, SEG _VID_BIOS			; starting segment (C000H)
 	MOV	DI, SEG _OPT_ROM			; ending segment (C800H)
 	PUSH	DX					; save EQUIP_FLAGS for below
 	CALL	BIOS_ROM_SCAN			; scan segments AX to DI for ROMs
 	POP	DX					; restore EQUIP_FLAGS
+			ENDIF
 
 ;----------------------------------------------------------------------------;
 ; Check for a valid video mode in BDA:
@@ -4269,8 +6563,10 @@ SETTINGS_SAVE:
 HALT_BEEP_2:
 	JMP	HALT_BEEP				; NEAR jump to beep
 VID_MODE_OK:
+			IF ARCH_TYPE NE ARCH_QX16
 	TEST	DL, MASK VID			; is SW1 mode 00?
 	JZ	RESET_VIDEO_DONE			; if custom video ROM, skip reset
+			ENDIF				; QX-16: VID is always non-zero
 	MOV	BX, OFFSET VID_MODE_TBL[-1]	; AL = BDA video type, BX = mode table
 	XLAT	CS:[BX]				; AL = INT 10H video mode
 
@@ -4278,6 +6574,23 @@ VID_MODE_OK:
 ; Clear screen and reset the video display
 ;
 RESET_VIDEO:
+			IF ARCH_TYPE EQ ARCH_QX16
+;----------------------------------------------------------------------------;
+; QX-16: enable the APX-ICRT board before the mode set
+;  - 3Ah  = 80h : STOP APX-IGGS native output
+;  - 3CFh = E0h : enable APX-ICRT, map VRAM at both pages
+; (CNTR 3CEh is written per-mode inside INT_10_0.)
+;
+	PUSH	AX
+	PUSH	DX
+	MOV	AL, 80H				; Disable APX-IGGS Output
+	OUT	QX16_NATIVE_VIDEO, AL
+	MOV	AL, 0E0H				; Enable MDA/CGA output and setup VRAM mapping
+	MOV	DX, QX16_VRAM_MAP			; port 3CFh - 16-bit, needs DX
+	OUT	DX, AL
+	POP	DX
+	POP	AX					; restore INT 10h mode in AL
+			ENDIF
 	INT	10H					; AH = 0 - Set Video Mode
 RESET_VIDEO_DONE:
 
@@ -4765,6 +7078,7 @@ POST_DETECT_PORTS PROC
 
 	MOV	BX, OFFSET EQUIP_FLAGS[1]	; BX = high byte of EQUIP_FLAGS
 
+			IF POST_DETECT_GAME EQ 1
 ;----------------------------------------------------------------------------;
 ; [38] Detect and enable Game port
 ;----------------------------------------------------------------------------;
@@ -4783,7 +7097,20 @@ POST_DETECT_GAM:
 	JNZ	NO_GAME_PORT
 	OR	BYTE PTR [BX], HIGH MASK GAM	; enable Game Port bit
 NO_GAME_PORT:
+			ENDIF
 
+			IF ARCH_TYPE EQ ARCH_QX16
+;----------------------------------------------------------------------------;
+; QX-16: hardcode the single COM and single LPT.
+;----------------------------------------------------------------------------;
+POST_DETECT_COM_QX16:
+	MOV	WORD PTR ES:[COM_ADDR], QX16_SER_DATA	; COM1 base = 11H
+	ADD	BYTE PTR [BX], HIGH(1 SHL COM)		; COM count = 1
+
+POST_DETECT_LPT_QX16:
+	MOV	WORD PTR ES:[LPT_ADDR], PPI_A			; LPT1 base = 14H
+	ADD	BYTE PTR [BX], HIGH(1 SHL LPT)		; LPT count = 1
+			ELSE
 ;----------------------------------------------------------------------------;
 ; [37] Detect and enable COM ports 1-4
 ;----------------------------------------------------------------------------;
@@ -4852,6 +7179,7 @@ NO_LPT_PORT:
 	MOV	DX, LPT1				; restart at 378H: LPT1 data port
 NEXT_LPT_PORT:
 	LOOP	LPT_DETECT_LOOP
+			ENDIF
 
 POST_DETECT_PORTS ENDP
 
@@ -4882,13 +7210,6 @@ POST_DETECT_PORTS ENDP
 ;		IRQ1 would remain high
 ;----------------------------------------------------------------------------;
 POST_KB_RESET PROC
-	MOV	DX, PPI_B 				; DX = PPI port B (61H)
-			IF KB_RESET EQ 1
-	IN	AL, DX
-	AND	AL, NOT (MASK PBKB OR MASK PBKC) ; keyboard clock hold LOW and enable
-	OUT	DX, AL				; send to PPI port B
-	XCHG	AX, SI				; save modified PPI port B
-			ENDIF
 
 ;----------------------------------------------------------------------------;
 ; [31] - Set up and clear keyboard buffer
@@ -4901,6 +7222,128 @@ POST_KB_RESET PROC
 	STOSW
 	MOV	AL, KB_BUF_END_B			; (AH already 00)
 	STOSW						; DI = KB_BUF_ST + 4
+
+			IF ARCH_TYPE EQ ARCH_QX16
+;----------------------------------------------------------------------------;
+; QX-16: Keyboard uses the uPD7201 MPSC Channel A serial link at 1200 baud.
+;
+; Set up Timer 2 Channel 1 as the keyboard baud clock
+;   1.9968 MHz base / 1200 Hz bit rate = divisor 1664
+;----------------------------------------------------------------------------;
+	MOV	AL, PIT_CW <1, 11B, 3>		; Ch1, R/W LSB+MSB, Mode 3
+	OUT	QX16_T2_CTRL, AL			; Timer 2 control
+	MOV	AX, 0680H				; 1200 bps = 1.9968 MHz / 1664
+	OUT	QX16_T2_CH1, AL			; low byte
+	MOV	AL, AH
+	OUT	QX16_T2_CH1, AL			; high byte
+
+;----------------------------------------------------------------------------;
+; Set Timer 2 Channel 2 mode for RS-232 baud clock
+;   1.9968 MHz base / 9600 Hz bit rate = divisor 208
+;----------------------------------------------------------------------------;
+	MOV	AL, PIT_CW <2, 11B, 3>		; Ch2, R/W LSB+MSB, Mode 3
+	OUT	QX16_T2_CTRL, AL			; Timer 2 control
+	MOV	AX, 0D0H				; 9600 bps = 1.9968 MHz / 208
+	OUT	QX16_T2_CH2, AL			; low byte
+	MOV	AL, AH
+	OUT	QX16_T2_CH2, AL			; high byte
+
+;----------------------------------------------------------------------------;
+; Initialize uPD7201 Channel A (keyboard)
+;----------------------------------------------------------------------------;
+	MOV	SI, OFFSET QX16_KB_INIT_TBL
+	MOV	CX, L_QX16_KB_INIT_TBL
+	MOV	DX, QX16_KB_CMD
+QX16_KB_INIT_LOOP:
+	LODS	BYTE PTR CS:[SI]
+	OUT	DX, AL
+	LOOP	QX16_KB_INIT_LOOP
+	MOV	AL, 18H				; WR0: Channel Reset for Ch B - clear
+	OUT	QX16_SER_CMD, AL			;  any leftover int enables (WR1=0)
+
+;----------------------------------------------------------------------------;
+; Keyboard Self-Test
+;----------------------------------------------------------------------------;
+; DIP switch bit 7 determines if full keyboard self test is run.
+;
+; On communication failure PKI is set.
+; On stuck key (0xE0 response != 0) PKEY is set.
+;----------------------------------------------------------------------------;
+	IN	AL, QX16_SYS_CTRL			; read DIP Switches
+	TEST	AL, 80H				; SW bit 7 - full self-test
+	JNZ	QX16_KB_SELFTEST_SKIP		; set: skip self test
+
+	MOV	AL, 41H				; LED 0 ON
+QX16_KB_LED_ON_LOOP:
+	CALL	QX16_KB_SEND
+	ADD	AL, 2					; next LED ON
+	CMP	AL, 51H				; past LED 7
+	JB	QX16_KB_LED_ON_LOOP
+
+	MOV	AL, 60H				; read LED Status
+	CALL	QX16_KB_SEND
+	MOV	CX, 8
+QX16_KB_LED_ON_DRAIN:
+	PUSH	CX
+	CALL	QX16_KB_RECV			; drain byte
+	POP	CX
+	JC	QX16_KB_SELFTEST_COMM_ERR	; error receiving byte
+	LOOP	QX16_KB_LED_ON_DRAIN
+	
+	MOV	AL, 40H				; LED 0 OFF
+QX16_KB_LED_OFF_LOOP:
+	CALL	QX16_KB_SEND
+	ADD	AL, 2					; next LED OFF
+	CMP	AL, 50H				; past LED 7
+	JB	QX16_KB_LED_OFF_LOOP
+
+	MOV	AL, 60H				; read LED Status
+	CALL	QX16_KB_SEND
+	MOV	CX, 8
+QX16_KB_LED_OFF_DRAIN:
+	PUSH	CX
+	CALL	QX16_KB_RECV			; drain byte
+	POP	CX
+	JC	QX16_KB_SELFTEST_COMM_ERR	; error receiving byte
+	LOOP	QX16_KB_LED_OFF_DRAIN
+
+	MOV	AL, 0E0H
+	CALL	QX16_KB_SEND
+	CALL	QX16_KB_RECV
+	JC	QX16_KB_SELFTEST_COMM_ERR	; error waiting for byte
+	CMP	AL, 0FFH
+	JE	QX16_KB_SELFTEST_KEY_ERR
+
+QX16_KB_SELFTEST_SKIP:
+	MOV	AL, 00H				; Set Repeat Start Time = 300 ms
+	CALL	QX16_KB_SEND
+	JMP	SHORT QX16_KB_SELFTEST_DONE
+
+QX16_KB_SELFTEST_COMM_ERR:
+	POST_FLAG_SET  PKI			; keyboard comm error
+	JMP	SHORT QX16_KB_SELFTEST_DONE
+
+QX16_KB_SELFTEST_KEY_ERR:
+	POST_FLAG_SET  PKEY			; key stuck
+
+QX16_KB_SELFTEST_DONE:
+
+;----------------------------------------------------------------------------;
+; Unmask IRQ4 (keyboard / RS-232)
+;----------------------------------------------------------------------------;
+	IN	AL, INT_IMR			; read master IMR
+	AND	AL, NOT MASK IRQ4		; clear bit 4
+	OUT	INT_IMR, AL
+
+			ELSE
+	MOV	DX, PPI_B 				; DX = PPI port B (61H)
+				IF KB_RESET EQ 1
+	IN	AL, DX
+	AND	AL, NOT (MASK PBKB OR MASK PBKC) ; keyboard clock hold LOW and enable
+	OUT	DX, AL				; send to PPI port B
+	XCHG	AX, SI				; save modified PPI port B
+				ENDIF
+
 
 			IF KB_RESET EQ 1
 ;----------------------------------------------------------------------------;
@@ -4973,6 +7416,7 @@ KB_HAPPY:
 
 	XCHG	AX, SI 				; restore interrupt mask register
 	OUT	INT_IMR, AL
+			ENDIF				; ARCH_TYPE EQ ARCH_QX16
 
 ;----------------------------------------------------------------------------;
 ; Set up the real INT 09H keyboard interrupt handler
@@ -5039,19 +7483,32 @@ DMA_STATUS_OK:
 
 	CALL	CRLF_SHOW_CURSOR			; CRLF and re-enable cursor
 
+			IF ARCH_TYPE EQ ARCH_QX16
+;----------------------------------------------------------------------------;
+; QX-16: Unmask IRQs for Timer (IRQ1), Floppy (IRQ6), Cascade (IRQ7)
+;----------------------------------------------------------------------------;
+	IN	AL, INT_IMR 			; get current OCW1/IMR register
+	AND	AL, NOT (MASK IRQ7 OR MASK IRQ6 OR MASK IRQ1) ; unmask IR7, IR6, IR1
+	OUT	INT_IMR, AL 			; send to master PIC
+			ELSE
 ;----------------------------------------------------------------------------;
 ; Unmask IRQs for Timer (IRQ0), Keyboard (IRQ1) and Floppy (IRQ6)
 ;----------------------------------------------------------------------------;
 	IN	AL, INT_IMR 			; get current OCW1/IMR register
 	AND	AL, NOT (MASK IRQ6 OR MASK IRQ1 OR MASK IRQ0) ; unmask IR6, IR1, IR0
 	OUT	INT_IMR, AL 			; send to A1 (Port 1)
-
+			ENDIF
 ;----------------------------------------------------------------------------;
 ; [28] Option ROM scan for other ROMs (storage, etc)
+;
+; QX-16: skipped - C800-FE00 is GLaBIOS ROM; the platform doesn't support
+; option ROMs.
 ;----------------------------------------------------------------------------;
+			IF ARCH_TYPE NE ARCH_QX16
 	MOV	AX, SEG _OPT_ROM			; start at 0C800H
 	MOV	DI, OPT_ROM_END			; end below 0FE00H
 	CALL	BIOS_ROM_SCAN			; scan for option ROMs, AL = 0
+			ENDIF
 
 			IF ARCH_TYPE EQ ARCH_TD3300 AND ARCH_SUB_TYPE EQ ARCH_NEST
 			IF TD_WS_SETUP EQ 1
@@ -5063,6 +7520,13 @@ DMA_STATUS_OK:
 	OUT	TD_WS, AL			; write to register
 	STI					; write two STIs for TD3300 to accept
 			ENDIF
+			ENDIF
+
+			IF ARCH_TYPE EQ ARCH_QX16
+;----------------------------------------------------------------------------;
+; QX-16 RTC: initialize, display time, sync BDA tick counter
+;----------------------------------------------------------------------------;
+	CALL	QX16_POST_RTC
 			ENDIF
 
 ;----------------------------------------------------------------------------;
@@ -5103,9 +7567,9 @@ FDC_POST_TESTS_DRV:
 	LOOP	FDC_POST_TESTS_DRV
 	JMP	SHORT FDC_POST_TESTS_DONE	; tests successful
 FDC_POST_DRV_ERR:					; POST: drive seek error
-				IF FD_AUTO_DETECT EQ 0
+				IF FD_AUTO_DETECT EQ 0 AND ARCH_TYPE NE ARCH_QX16
 	POST_FLAG_SET  PFSK			; mark in POST error flags
-				ENDIF
+				ENDIF				; QX-16: empty drives fail seek - not an error
 	JMP	SHORT FDC_POST_TESTS_DONE	; end POST test at failed drive
 	;LOOP	FDC_POST_TESTS_DRV		;  or continue to next drive
 
@@ -5121,12 +7585,21 @@ FDC_POST_CT_ERR:					; POST: controller error
 FDC_POST_TESTS_DONE:
 	XCHG	AX, DX				; AX = drive count
 
+				IF ARCH_TYPE EQ ARCH_QX16
+;----------------------------------------------------------------------------;
+; QX-16: count is fixed by DIP SW3 (probe can't see empty drives) -
+; reload it so the display below shows the configured count
+;
+	GET_EFLAG  FLP				; AX = drive count (0-based)
+	INC	AX					; 1-based for display
+				ELSE
 				IF FD_AUTO_DETECT EQ 1
 ;----------------------------------------------------------------------------;
 ; Update BDA FD count based on successfully tested drives
 ;
 	CALL	SET_EFLAG_FLP			; set drive count in AL
 				ENDIF			; /FD_AUTO_DETECT EQ 1
+				ENDIF			; /ARCH_TYPE EQ ARCH_QX16
 
 			ENDIF				; /POST_TEST_FD EQ 1
 
@@ -5208,10 +7681,12 @@ ENABLE_NMI:
 ; Enable keyboard
 ;
 	CALL	KB_BUF_CLEAR			; clear any stray keys in buffer
+			IF ARCH_TYPE NE ARCH_QX16
 	IN	AL, PPI_B 				; AL = PB0 flags
 	AND	AL, NOT MASK PBKB			; keyboard clear LOW (enable KB)
 	IO_DELAY_SHORT
 	OUT	PPI_B, AL				; send to PPI port B
+			ENDIF
 
 ;----------------------------------------------------------------------------;
 ; Check for POST errors and clear warm boot flag
@@ -5283,6 +7758,11 @@ CLEAR_POST_SCREEN:
 ; Attempt to IPL three times. If failure, call INT 18h / ROM BASIC.
 ; If INT_19_BOOT_HD is 1, BIOS will also attempt to IPL from 80h (C:)
 ;
+			IF ARCH_TYPE EQ ARCH_QX16
+	IN	AL, QX16_SYS_CTRL
+	TEST	AL, 02H				; SW2 OFF = Boot directly to BASIC
+	JNZ	TRY_INT_18
+			ENDIF
 
 	CWD						; start IPL from drive 00h (A:)
 BOOT_DEVICE:
@@ -5386,6 +7866,10 @@ POST_V20		DB	'V20'
 			DB	0
 POST_LPT		DB	'LPT',  0
 POST_COM		DB	'COM',  0
+			IF ARCH_TYPE EQ ARCH_QX16
+POST_RTC		DB	'RTC',  0
+POST_CLK		DB	'Clock',0
+			ENDIF
 POST_FDD		DB	'FDD',  0
 POST_HDD		DB	'HDD',  0
 POST_LSEP		DB	POST_L, 0
@@ -5849,11 +8333,13 @@ MEM_TEST ENDP
 ; Size: 11 bytes
 ;----------------------------------------------------------------------------;
 NMI_RESET PROC
+			IF ARCH_TYPE NE ARCH_QX16
 	IN	AL, PPI_B				; read current flags
 	OR	AL, MASK PBIO OR MASK PBPC	; parity, I/O flags high (disable)
 	OUT	PPI_B, AL				; write to PPI
 	XOR	AL, MASK PBIO OR MASK PBPC	; flags low (enable)
 	OUT	PPI_B, AL				; write to PPI
+			ENDIF
 	RET
 NMI_RESET ENDP
 
@@ -5890,7 +8376,11 @@ IO_WAIT_MS_125 PROC
 ;----------------------------------------------------------------------------;
 IO_DELAY_MS PROC
 	PUSH	BX
+			IF ARCH_TYPE EQ ARCH_QX16
+	MOV	BX, 1997			; QX-16: 1,996,800MHz / 1000ms => ~1997 ticks/ms
+			ELSE
 	MOV	BX, 1193 * 2		; 1,193,182 / 1000 ms * 2 = 2,386 ticks/ms
+			ENDIF
 
 ;----------------------------------------------------------------------------;
 ; Delay using PIT counter DX:AX number of ticks
@@ -5905,6 +8395,11 @@ IO_WAIT_MS_LOOP:
 	MOV	CX, AX			; CX = last read
 	CALL	IO_WAIT_LATCH		; AX = current counter reading
 	SUB	CX, AX			; CX = # of ticks elapsed since last reading
+			IF ARCH_TYPE EQ ARCH_QX16
+	JNC	NO_PIT_WRAP			; CF=0: counter did not reload between reads
+	SUB	CX, 29CAH			; Mode 2 reload 0D636h: correct by 10000h-0D636h
+NO_PIT_WRAP:
+			ENDIF
 
 		IF MUSHROOM_HACK EQ 1
 ;----------------------------------------------------------------------------;
@@ -5935,6 +8430,15 @@ IO_WAIT_MS_DONE:
 ; Time: 123 clock cycles (including CALL)
 ;----------------------------------------------------------------------------;
 IO_WAIT_LATCH PROC
+			IF ARCH_TYPE EQ ARCH_QX16
+	MOV	AL, PIT_CW <2, 0>		; QX-16: Counter 2 (system tick), Latch
+	PUSHF					; save current IF
+	CLI					; disable interrupts
+	OUT	PIT_CTRL, AL		; Write command to CTC
+	IN	AL, PIT_CH2			; Read low byte of Counter 2 latch
+	MOV	AH, AL			; Save it
+	IN	AL, PIT_CH2			; Read high byte of Counter 2 latch
+			ELSE
 	MOV	AL, PIT_CW <0, 0>		; Counter 0, Latch (00b)
 	PUSHF					; save current IF
 	CLI					; disable interrupts
@@ -5942,6 +8446,7 @@ IO_WAIT_LATCH PROC
 	IN	AL, PIT_CH0			; Read low byte of Counter 0 latch
 	MOV	AH, AL			; Save it
 	IN	AL, PIT_CH0			; Read high byte of Counter 0 latch
+			ENDIF
 	POPF					; restore IF state
 	XCHG	AL, AH			; convert endian
 	RET
@@ -6121,6 +8626,7 @@ GET_DISK_PARAMS_ERR:
 GET_DISK_PARAMS ENDP
 		ENDIF
 
+			IF ARCH_TYPE NE ARCH_QX16
 ;
 ; 0 BYTES HERE
 ;
@@ -6397,6 +8903,7 @@ INT_14_POLL_PORT ENDP
 INT_14_POLL ENDP
 
 INT_14 ENDP
+			ENDIF	; ARCH_TYPE NE ARCH_QX16
 
 ;----------------------------------------------------------------------------;
 ; I/O port register test
@@ -6626,7 +9133,11 @@ HALT_BEEP_REP:
 	MOV	CX, DI				; reset counter
 	IO_DELAY_TURBO				; delay for beep (longer if turbo)
 	XCHG	AX, BX				; AL = old PPI state (speaker off)
+			IF ARCH_TYPE EQ ARCH_QX16
+	OUT	QX16_SYS_CTRL, AL			; write to control register
+			ELSE
 	OUT	PPI_B, AL				; write back to PPI port B
+			ENDIF
 	SUB	CX, DI				; set for remainder of counter
 	IO_DELAY_TURBO				; delay for silence (longer if turbo)
 	DEC	DL					; dec beep repeat count
@@ -6702,20 +9213,28 @@ MEEPMEEP_Z ENDP
 ;
 ; http://www.cs.binghamton.edu/~reckert/220/8254_timer.html
 ;
-; Clobbers AX, BX
+; Clobbers AX, BX (and ES on QX-16 - reads the port-18h shadow)
 ; Cannot use stack since this could be called before it is working.
 ;----------------------------------------------------------------------------;
 BEEP_ON_P PROC
 	XCHG	AX, BX				; save tone to BX
-	MOV	AL, PIT_CW <2, 11B, 3>		; Select Timer 2, LE, Mode 3 (square)
-	OUT	PIT_CTRL, AL			; Send to PIT control word (43H)
+	MOV	AL, PIT_CW <SPKR_CH, 11B, 3>	; Select Timer CH, LE, Mode 3 (square)
+	OUT	SPKR_PIT_CTRL, AL			; Send to PIT control word (43H)
 	XCHG	AX, BX				; restore tone
-	OUT	PIT_CH2, AL				; send low byte to timer
+	OUT	SPKR_PIT_CH, AL			; send low byte to timer
 	MOV	AL, AH 				; select high byte
-	OUT	PIT_CH2, AL				; send high byte to timer
+	OUT	SPKR_PIT_CH, AL			; send high byte to timer
+			IF ARCH_TYPE EQ ARCH_QX16
+	MOV	AX, SEG _BDA			; ES = BDA, to read the port-18h shadow
+	MOV	ES, AX
+	MOV	AL, ES:[QX16_SYS_SHADOW]	; AL = persistent port-18h state (off)
+	MOV	BL, AL
+	OR	BL, 04H				; BL = persistent state + speaker gate (on)
+			ELSE
 	IN	AL, PPI_B				; read current PPI port B status
 	MOV	BL, AL				; save original PPI state
 	OR	BL, MASK PBSP OR MASK PBST	; enable speaker and timer gates
+			ENDIF
 
 ;----------------------------------------------------------------------------;
 ; Write to PPI (turn speaker on/off)
@@ -6724,11 +9243,14 @@ BEEP_ON_P PROC
 ;
 BEEP_OFF_P PROC
 	XCHG	AX, BX				; AL = new PPI state
+			IF ARCH_TYPE EQ ARCH_QX16
+	OUT	QX16_SYS_CTRL, AL			; write to control register
+			ELSE
 	OUT	PPI_B, AL				; write back to port B
+			ENDIF
 	RET
 BEEP_OFF_P ENDP
 BEEP_ON_P ENDP
-
 BEEP_PROC ENDP
 
 ;----------------------------------------------------------------------------;
@@ -6798,6 +9320,30 @@ POST_ERR_MSG ENDP
 ;----------------------------------------------------------------------------;
 
 ;----------------------------------------------------------------------------;
+; Clear keyboard circular buffer
+;----------------------------------------------------------------------------;
+; Clear/init circular buffer at KB_BUF
+; Input: DS = BDA
+; Clobbers AX
+;
+; Size: 10 bytes
+;----------------------------------------------------------------------------;
+KB_BUF_CLEAR PROC
+		ASSUME DS:_BDA
+			IF KB_BUF_BDA EQ 1
+	MOV	AX, KB_BUF_ST 			; AX = original start of buffer
+			ELSE
+	MOV	AX, OFFSET KB_BUF			; AX = fixed start of buffer
+			ENDIF
+	MOV	KB_BUF_HD, AX
+	MOV	KB_BUF_TL, AX
+	RET
+		ASSUME DS:NOTHING
+KB_BUF_CLEAR ENDP
+
+			IF ARCH_TYPE NE ARCH_QX16
+
+;----------------------------------------------------------------------------;
 ; INT 9 - Test keyboard during POST
 ; Size: 27 bytes
 ;----------------------------------------------------------------------------;
@@ -6823,28 +9369,6 @@ INT_09_POST_DONE:
 	POP	AX
 	IRET
 INT_09_POST ENDP
-
-;----------------------------------------------------------------------------;
-; Clear keyboard circular buffer
-;----------------------------------------------------------------------------;
-; Clear/init circular buffer at KB_BUF
-; Input: DS = BDA
-; Clobbers AX
-;
-; Size: 10 bytes
-;----------------------------------------------------------------------------;
-KB_BUF_CLEAR PROC
-		ASSUME DS:_BDA
-			IF KB_BUF_BDA EQ 1
-	MOV	AX, KB_BUF_ST 			; AX = original start of buffer
-			ELSE
-	MOV	AX, OFFSET KB_BUF			; AX = fixed start of buffer
-			ENDIF
-	MOV	KB_BUF_HD, AX
-	MOV	KB_BUF_TL, AX
-	RET
-		ASSUME DS:NOTHING
-KB_BUF_CLEAR ENDP
 
 ;----------------------------------------------------------------------------;
 ; INT 9 - Keyboard Additional Data Tables
@@ -7580,6 +10104,7 @@ KEY_SCAN_TBL_HIGH	LABEL BYTE
 L_KEY_SCAN_TBL EQU $-KEY_SCAN_TBL
 
 INT_09 ENDP
+			ENDIF	; ARCH_TYPE NE ARCH_QX16
 
 			IF CASSETTE EQ 1
 ;----------------------------------------------------------------------------;
@@ -7631,7 +10156,7 @@ CAS_CRC_ADD ENDP
 			ENDIF			; IF CASSETTE EQ 1
 
 ;
-; 12 BYTES HERE / 11 BYTES HERE 5150
+; BYTES HERE
 ;
 BYTES_HERE	INT_13
 
@@ -7769,6 +10294,20 @@ INT_13_EXIT_1:
 ;		for the drive requested (this is done by HD BIOS)
 ;----------------------------------------------------------------------------;
 INT_13_0 PROC
+			IF ARCH_TYPE EQ ARCH_QX16
+;----------------------------------------------------------------------------;
+; QX-16: the FDC has no reset line; the uPD765 runs from power-on.
+; Set PPI PC1 (floppy stepper mode, 0=48 TPI / 1=96 TPI), clear BDA
+; state and send SPECIFY.
+;----------------------------------------------------------------------------;
+	CLI						; disable interrupts
+	MOV	AL, 03H				; 8255 bit-set: set PC1 (step mode)
+	OUT	PPI_CW, AL				; port 17h, PPI control word
+	XOR	AH, AH				; AH = 0, no error
+	MOV	_FD_CAL_ST, AH 			; flag all drives for recalibration
+	MOV	_FD_LAST_OP, AH			; clear last operation status
+	STI						; re-enable interrupts
+			ELSE
 	MOV	DX, FDC_CTRL			; port 3F2H, FDC Digital Output
 	CLI 						; disable interrupts
 	MOV	AL, FD_MOTOR_ST 			; 3FH - Diskette motor status
@@ -7821,6 +10360,7 @@ INT_13_0_RESET_BAD:
 INT_13_0_RESET_DONE:
 	MOV	_FD_LAST_OP, AH			; set last result
 	JNZ	INT_13_SET_MOTOR_CT		; exit on error with AH already set
+			ENDIF
 
 ;----------------------------------------------------------------------------;
 ; (Re)send Specify bytes to FDC
@@ -7905,13 +10445,13 @@ INT_13_2_5 PROC
 ;----------------------------------------------------------------------------;
 ; Get DMA mode byte
 ;
-	MOV	DH, DMA_MR <1,0,0,1,2> 		; set DMA read mode 1 (AH = 2)
+	MOV	DH, DMA_MR <1,0,0,1,FDC_DMA_CH> ; set DMA read mode 1 (AH = 2)
 	CMP	AL, 2					; is read?
 	JE	INT_13_2_5_SETUP_DMA		; if so, proceed to setup
-	MOV	DH, DMA_MR <1,0,0,0,2> 		; set DMA verify mode 0 (AH = 4)
+	MOV	DH, DMA_MR <1,0,0,0,FDC_DMA_CH> ; set DMA verify mode 0 (AH = 4)
 	CMP	AL, 4					; is verify?
 	JE	INT_13_2_5_SETUP_DMA		; if so, proceed to setup
-	MOV	DH, DMA_MR <1,0,0,2,2> 		; else DMA write/format mode 2 (AH = 3,5)
+	MOV	DH, DMA_MR <1,0,0,2,FDC_DMA_CH> ; else DMA write/format mode 2 (AH = 3,5)
 	OR	_FD_MOTOR_ST, MASK FWRT		; turn on write flag
 INT_13_2_5_SETUP_DMA:
 	MOV	AL, DH				; AL = DMA mode, AH = sectors to read
@@ -7965,6 +10505,12 @@ INT_13_2_5_SETUP_DMA:
 ;----------------------------------------------------------------------------;
 FDC_INIT_DMA:
 	PUSH	CX					; save track / sector
+			IF ARCH_TYPE EQ ARCH_QX16
+	PUSH	AX					; save DMA mode byte
+	MOV	AL, DMA_SMR <1, FDC_DMA_CH>	; set mask bit on dma ch
+	OUT	DMA_MASK, AL
+	POP	AX					; restore DMA mode byte
+			ENDIF
 	OUT	DMA_MODE, AL			; write to DMA mode reg (port 0BH)
 	XOR	AL, AL				; AX = sectors to read * 256
 	XCHG	AX, CX				; CX = sectors, AX = scratch
@@ -7999,17 +10545,21 @@ FDC_INIT_DMA:
 	JC	FDC_DMA_BOUND			; error if DMA access across 64k boundary
 	CLI						; Disable interrupts
 	OUT	DMA_FF, AL				; DMA clear flip-flop (port 0CH) (any value)
+			IF ARCH_TYPE EQ ARCH_QX16
+	CALL	QX16_FDC_DMA_PAGE			; program the QX-16 DMA 64K page (port 18h/28h + shadow)
+			ELSE
 	OUT	DMA_P_C2, AL 			; set DMA Channel 2 Page Address Register (port 81H)
+			ENDIF
 	XCHG	AX, BX				; AL = address low byte, AH = high byte
-	OUT	DMA_2_A, AL				;
+	OUT	FDC_DMA_A, AL				;
 	XCHG	AL, AH 				; AH = address low byte, AL = high byte
-	OUT	DMA_2_A, AL				;
+	OUT	FDC_DMA_A, AL				;
 	XCHG	AX, CX				; AL = byte/count low byte, AH = high byte
-	OUT	DMA_2_C, AL				;
+	OUT	FDC_DMA_C, AL				;
 	XCHG	AL, AH				; AH = byte/count low byte, AL = high byte
-	OUT	DMA_2_C, AL
+	OUT	FDC_DMA_C, AL
 	STI						; Enable interrupts
-	MOV	AL, DMA_SMR <0, 2>		; DMA clear single channel 2 mask bit
+	MOV	AL, DMA_SMR <0, FDC_DMA_CH>	; DMA clear single channel 2 mask bit
 	OUT	DMA_MASK, AL			; Unmask DMA Channel 2 (port 0AH)
 FDC_INIT_DMA_EXIT:
 	POP	CX					; CL = sector, CH = track
@@ -8218,6 +10768,12 @@ FDC_CHECK_SEEK:
 	CALL	FDC_SEND 				; send command, CF if error
 	JC	FDC_SEEK_ERR			; necessary?
 	MOV	AL, CH 				; AL = track number
+			IF ARCH_TYPE EQ ARCH_QX16
+	TEST	DL, 40H				; bit 6 = skip cylinder doubling
+	JNZ	FDC_SEEK_NO_DOUBLE
+	ADD	AL, AL				; QX-16: cyl *= 2 (96-TPI drive, 48-TPI media)
+FDC_SEEK_NO_DOUBLE:
+			ENDIF
 	CALL	FDC_SEND 				; send command, CF if error
 	JC	FDC_SEEK_ERR
 	CALL	FDC_WAIT_SENSE			; wait for WIF, sense and get status
@@ -8287,6 +10843,30 @@ FDC_MOTOR_ON:
 	CLI 						; disable interrupts
 	MOV	_FD_MOTOR_CT, 255			; restart timer to max for operation
 	MOV	CH, _FD_MOTOR_ST			; get current RUN_ST
+			IF ARCH_TYPE EQ ARCH_QX16
+;----------------------------------------------------------------------------;
+; QX-16: no DOR. The motor runs on a hardware one-shot retriggered by any
+; write to port 30h. The BDA motor bit does not track real hardware state,
+; so retrigger on EVERY FDC op. Bit 1 of the pre-write value set = the
+; one-shot had expired, spin-up delay needed.
+;----------------------------------------------------------------------------;
+	IN	AL, QX16_MOTOR			; AL = snapshot of port 30h
+	OUT	QX16_MOTOR, AL			; retrigger motor one-shot (any value)
+	AND	AL, 2					; isolate "counter had expired" bit
+	MOV	BL, AL				; stash spin-up-needed flag
+	MOV	AL, CH				; AL = old FD_MOTOR_ST
+	AND	AL, NOT MASK FMOT			; clear motor run bits for all drives
+	OR	AL, AH				; set this drive's run bit
+	MOV	_FD_MOTOR_ST, AL			; update BDA motor state
+	MOV	CH, AH				; CH = drive bit field for FDC_DRIVE_STARTED
+	TEST	BL, BL				; was motor still alive?
+	JZ	FDC_DRIVE_STARTED			; yes - skip spin-up delay
+	STI						; no - burn motor spin-up delay
+	MOV	AL, DBT.FMST
+	CALL	INT_1E_PARAM
+	CALL	IO_WAIT_MS_125
+	JMP	SHORT FDC_DRIVE_STARTED
+			ELSE
 	TEST	CH, AH 				; is drive already running?
 	JNZ	FDC_DRIVE_STARTED			; skip startup if so
 	OR	AL, CL 				; combine drive number to FDC byte
@@ -8309,6 +10889,7 @@ FDC_MOTOR_ON:
 	MOV	AL, DBT.FMST			; AL = INT_1E[10]
 	CALL	INT_1E_PARAM 			; AL = motor startup time (in 125ms)
 	CALL	IO_WAIT_MS_125			; wait AL * 125ms
+			ENDIF
 
 FDC_DRIVE_STARTED:
 	AND	CH, MASK FMOT			; isolate drives, remove write flag
@@ -8813,6 +11394,7 @@ INT_1E	DBT 	<DNB <12, 15>, 0010B, 37, 2, 8, 42, 0FFH, 80, 0F6H, 25, 4>
 ; - Do the function call
 ; - Get port status and return in AH for any valid calls.
 ;----------------------------------------------------------------------------;
+			IF ARCH_TYPE NE ARCH_QX16
 		ORG 0EFD2H
 INT_17 PROC
 		ASSUME DS:_BDA
@@ -8944,6 +11526,7 @@ INT_17_1:
 	DEC	DX				; DX = status port
 	JMP	SHORT INT_17_2_STATUS	; small delay, read status and return
 INT_17 ENDP
+			ENDIF	; ARCH_TYPE NE ARCH_QX16
 
 CRLF_SHOW_CURSOR PROC
 ;----------------------------------------------------------------------------;
@@ -9113,24 +11696,30 @@ BYTES_HERE	INT_1D
 		ORG 0F0A4H					; 116 bytes
 INT_1D PROC
 
+; IBM CGA/MDA CRTC parameter tables. For QX-16 these are not used at run
+; time - IVT[1Dh] points at QX16_INT_1D_200/_400 in the lower 8K - but they
+; stay so the O_INT_1D_* mode offsets below still resolve. The QX-16 sets
+; share this 40/80/GFX/MDA layout, so the same offsets index either set.
+
 ; 40x25 CGA text
 INT_1D_40		CRTC	<38H,28H,2DH,0AH,1FH,06H,19H,1CH,02H,07H,06H,07H>
-O_INT_1D_40		EQU	INT_1D_40-INT_1D		; 40x25 mode data offset
 
 ; 80x25 CGA text
-		IF ARCH_TYPE EQ ARCH_CPQ
+			IF ARCH_TYPE EQ ARCH_CPQ
 INT_1D_80		CRTC	<71H,50H,5AH,0AH,19H,06H,19H,19H,02H,0DH,0BH,0CH>
-		ELSE
+			ELSE
 INT_1D_80		CRTC	<71H,50H,5AH,0AH,1FH,06H,19H,1CH,02H,07H,06H,07H>
-		ENDIF
-O_INT_1D_80		EQU	INT_1D_80-INT_1D		; 80x25 mode data offset
+			ENDIF
 
 ; 320x200 CGA graphics
 INT_1D_GFX		CRTC	<38H,28H,2DH,0AH,7FH,06H,64H,70H,02H,01H,06H,07H>
-O_INT_1D_GFX	EQU	INT_1D_GFX-INT_1D		; 320x200 mode data offset
 
 ; MDA text
 INT_1D_MDA		CRTC	<61H,50H,52H,0FH,19H,06H,19H,19H,02H,0DH,0BH,0CH>
+
+O_INT_1D_40		EQU	INT_1D_40-INT_1D		; 40x25 mode data offset
+O_INT_1D_80		EQU	INT_1D_80-INT_1D		; 80x25 mode data offset
+O_INT_1D_GFX	EQU	INT_1D_GFX-INT_1D		; 320x200 mode data offset
 O_INT_1D_MDA	EQU	INT_1D_MDA-INT_1D		; MDA mode data offset
 
 INT_1D ENDP
@@ -9295,6 +11884,25 @@ INT_10_0_CRTC_LOOP:
 ; Send mode and color bytes to display adapter
 ;
 	XCHG	AX, BP				; AL = new video mode
+			IF ARCH_TYPE EQ ARCH_QX16
+;----------------------------------------------------------------------------;
+; QX-16: write the APX-ICRT CNTR register (3CEh): monitor profile selected
+; by DIP SW5, same value for all modes.
+;----------------------------------------------------------------------------;
+	PUSH	AX
+	PUSH	DX
+	MOV	AH, 06H				; default: mono monitor
+	IN	AL, QX16_SYS_CTRL			; DIP switches (port 18h)
+	TEST	AL, 10H				; SW5 bit 4: 0 = mono, 1 = color
+	JZ	QX16_CNTR_OUT
+	MOV	AH, 38H				; color monitor
+QX16_CNTR_OUT:
+	MOV	AL, AH				; AL = CNTR value
+	MOV	DX, QX16_CNTR			; port 3CEh - 16-bit, needs DX
+	OUT	DX, AL
+	POP	DX
+	POP	AX
+			ENDIF
 	CMP	AL, 6					; is CGA color gfx mode?
 	MOV	AH, VID_CSGFX <>			; use for 640x200 mode 6
 	JE	INT_10_0_COLOR_BYTE		; jump if so
@@ -11202,7 +13810,7 @@ WORD_HEX ENDP
 DWORD_HEX ENDP
 
 ;
-; 46 BYTES HERE
+; BYTES HERE
 ;
 BYTES_HERE	INT_12
 
@@ -12490,7 +15098,13 @@ INT_1A PROC
 		ASSUME DS:_BDA
 	STI						; enable interrupts
 	SUB	AH, 1 				; is function 0 or 1?
+			IF ARCH_TYPE EQ ARCH_QX16
+	JBE	INT_1A_TICK				; AH 0-1: system tick counter
+	JMP	QX16_INT_1A_RTC			; AH 2+: RTC functions in lower 8K
+INT_1A_TICK:
+			ELSE
 	JA	INT_1A_EXIT 			; if not, exit
+			ENDIF
 	PUSH	DS
 	PUSH	SI
 	MOV	SI, SEG _BDA 			; get BDA segment
@@ -12548,9 +15162,11 @@ INT_08_PROC PROC
 INT_08_MOTOR_OFF:
 	MOV	AL, NOT MASK FMOT			; BDA motor off on all drives
 	AND	[DI][-1], AL			; write to BDA ([DI-1] = FD_MOTOR_ST)
+			IF ARCH_TYPE NE ARCH_QX16
 	XOR	AL, NOT MASK FDSEL		; FDC motor off on all drives
 	MOV	DX, FDC_CTRL 			; FD control port
 	OUT	DX, AL 				; write to controller
+			ENDIF
 	JMP	SHORT INT_08_INT_1C
 
 ;
@@ -12669,7 +15285,11 @@ VECTOR_TABLE PROC
 ;
 		ORG 0FEF3H
 	DW  OFFSET INT_08 		; INT 08	IRQ0 System timer
+			IF ARCH_TYPE EQ ARCH_QX16
+	DW  OFFSET INT_09		; INT 09	QX-16 keyboard handler (no POST stub needed)
+			ELSE
 	DW  OFFSET INT_09_POST		; INT 09	IRQ1 Keyboard IRQ (during POST)
+			ENDIF
 	DW  OFFSET INT_IRQ		; INT 0A	IRQ2 Reserved
 	DW  OFFSET INT_IRQ		; INT 0B	IRQ3 COM2
 	DW  OFFSET INT_IRQ		; INT 0C	IRQ4 COM1
@@ -12679,7 +15299,11 @@ VECTOR_TABLE PROC
 	DW  OFFSET INT_10			; INT 10	Video
 	DW  OFFSET INT_11			; INT 11	Equipment Check
 	DW  OFFSET INT_12			; INT 12	Memory Size
+			IF ARCH_TYPE EQ ARCH_QX16
+	DW  OFFSET QX16_INT_13		; INT 13	Floppy / CF hard disk
+			ELSE
 	DW  OFFSET INT_13			; INT 13	Floppy Disk
+			ENDIF
 	DW  OFFSET INT_14			; INT 14	Serial Port
 	DW  OFFSET INT_15			; INT 15	System Services
 	DW  OFFSET INT_16			; INT 16	Keyboard Services
@@ -12693,7 +15317,11 @@ VECTOR_TABLE PROC
 	DW  OFFSET INT_1A			; INT 1A	Time of day
 	DW  OFFSET INT_RET 		; INT 1B	Ctrl Brk
 	DW  OFFSET INT_RET 		; INT 1C	Timer Tick
+			IF ARCH_TYPE EQ ARCH_QX16
+	DW  OFFSET QX16_INT_1D_200	; INT 1D	CRTC param table
+			ELSE
 	DW  OFFSET INT_1D 		; INT 1D	CRTC param table
+			ENDIF
 	DW  OFFSET INT_1E 		; INT 1E	Floppy param table
 L_VECTOR_TABLE = ($-VECTOR_TABLE)/2	; number of vectors 1Fh (31)
 	DW  0 				; INT 1F	8x8 (CP 128-255) custom
