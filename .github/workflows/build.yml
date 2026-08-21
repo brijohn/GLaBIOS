@@ -1,0 +1,105 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch:
+          - ARCH_5150
+          - ARCH_5160
+          - ARCH_TURBO
+          - ARCH_TD3300
+          - ARCH_FE2010
+          - ARCH_UM82
+          - ARCH_EHB
+          - ARCH_EMU
+          - ARCH_LASER
+          - ARCH_BOOK88
+          - ARCH_CPQ
+          - ARCH_QX16
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache JWasm
+        id: cache-jwasm
+        uses: actions/cache@v4
+        with:
+          path: jwasm-bin
+          key: jwasm-${{ runner.os }}-baron-von-riedesel-v2
+
+      - name: Build JWasm
+        if: steps.cache-jwasm.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 https://github.com/Baron-von-Riedesel/JWasm.git jwasm-src
+          make -C jwasm-src -f GccUnix.mak DEBUG=1
+          mkdir -p jwasm-bin
+          cp jwasm-src/build/GccUnixD/jwasm jwasm-bin/jwasm
+
+      - name: Assemble ${{ matrix.arch }}
+        run: |
+          ./jwasm-bin/jwasm -Zm -bin -Fl=GLABIOS_${{ matrix.arch }}.lst \
+            -DARCH_TYPE=${{ matrix.arch }} src/GLABIOS.ASM
+
+      - name: Check ORG region sizes
+        run: python3 src/gla2rom/chkorg.py GLABIOS_${{ matrix.arch }}.lst
+
+      - name: Build ROM
+        run: |
+          if [ "${{ matrix.arch }}" = "ARCH_QX16" ]; then
+            python3 src/gla2rom/gla2rom.py -s 16384 GLABIOS.BIN GLABIOS_${{ matrix.arch }}.ROM
+          else
+            python3 src/gla2rom/gla2rom.py GLABIOS.BIN GLABIOS_${{ matrix.arch }}.ROM
+          fi
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: GLaBIOS-${{ matrix.arch }}
+          path: |
+            GLABIOS_${{ matrix.arch }}.ROM
+            GLABIOS_${{ matrix.arch }}.lst
+
+  release:
+    needs: build
+    if: >-
+      github.event_name == 'push' &&
+      (startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/qx16')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Release for tag
+        if: startsWith(github.ref, 'refs/tags/') && github.ref != 'refs/tags/latest'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.ROM
+
+      - name: Move latest tag to branch head
+        if: github.ref == 'refs/heads/qx16'
+        run: |
+          git tag -f latest
+          git push -f origin latest
+
+      - name: Update rolling latest release
+        if: github.ref == 'refs/heads/qx16'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Latest (qx16)
+          prerelease: true
+          files: dist/*.ROM
