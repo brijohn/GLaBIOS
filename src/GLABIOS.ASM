@@ -4833,6 +4833,68 @@ QX16_INT_1D_400		LABEL	BYTE
 			CRTC	<34H,28H,2AH,0A2H,67H,00H,64H,64H,02H,03H,0DH,0EH>
 			CRTC	<69H,50H,54H,0A4H,19H,00H,19H,19H,02H,0FH,0DH,0EH>
 
+;----------------------------------------------------------------------------;
+; QX-16 INT 10,0 - Set video mode, adding mode 40h = 640x400 graphics
+;----------------------------------------------------------------------------;
+; Mode 40h matches the AT&T 6300 / Olivetti M24 640x400 2-color mode: 32K at
+; B800:0000, four 8K banks selected by scan line MOD 4, 80 bytes per line.
+; Set up as mode 6, then switched to the 400-line CRTC timing and CNTR VM6.
+; The display must sync the 400-line raster. Modes 0-7 pass through.
+;
+; Input: AL = mode, DS = BDA
+; Clobbers: ES
+;----------------------------------------------------------------------------;
+QX16_INT_10_0 PROC
+		ASSUME DS:_BDA
+	CMP	AL, 40H				; 640x400 mode?
+	JE	QX16_INT_10_40
+	CMP	AL, 7					; standard mode?
+	JBE	QX16_INT_10_STD
+	CMP	VID_MODE, 40H			; invalid mode: re-set current 640x400?
+	JE	QX16_INT_10_40
+QX16_INT_10_STD:
+	JMP	INT_10_0
+QX16_INT_10_40:
+	MOV	AL, 6					; set up as 640x200: MR, CR, BDA, 16K clear
+	CALL	INT_10_0
+	PUSH	AX
+	PUSH	CX
+	PUSH	DX
+	PUSH	SI
+	PUSH	DI
+	MOV	VID_MODE, 40H
+	MOV	BYTE PTR VID_BUF_SZ[1], 80H	; regen buffer is 32K
+	MOV	ES, VID_MEM_SEG
+	MOV	DI, 4000H				; clear the upper 16K
+	XOR	AX, AX
+	MOV	CX, 2000H
+	REP	STOSW
+	MOV	DX, CGA_IDX				; 400-line graphics CRTC set
+	MOV	SI, OFFSET QX16_INT_1D_400 + 2 * SIZE CRTC
+	MOV	CL, SIZE CRTC
+QX16_INT_10_40_CRTC:
+	MOV	AH, CS:[SI]				; AH = next byte from table
+	OUT	DX, AX				; write AH to register index AL
+	INC	AX
+	INC	SI
+	LOOP	QX16_INT_10_40_CRTC
+	IN	AL, QX16_SYS_CTRL			; CNTR: VM6, B/W by monitor (DIP SW5)
+	TEST	AL, 10H
+	MOV	AL, 0C2H				; mono monitor
+	JZ	QX16_INT_10_40_CNTR
+	MOV	AL, 0C0H				; color monitor
+QX16_INT_10_40_CNTR:
+	MOV	DX, QX16_CNTR
+	OUT	DX, AL
+	POP	DI
+	POP	SI
+	POP	DX
+	POP	CX
+	POP	AX
+	RET
+		ASSUME DS:NOTHING
+QX16_INT_10_0 ENDP
+
 ;============================================================================;
 ; QX-16 Keyboard Data Handler (INT 09h replacement)
 ;============================================================================;
@@ -11582,7 +11644,11 @@ BYTES_HERE	INT_10_JMP
 ;----------------------------------------------------------------------------;
 		ORG 0F045H
 INT_10_JMP LABEL WORD
+			IF ARCH_TYPE EQ ARCH_QX16
+	DW	OFFSET QX16_INT_10_0	; AH = 0 - Set video mode (adds mode 40h)
+			ELSE
 	DW	OFFSET INT_10_0		; AH = 0 - Set video mode
+			ENDIF
 	DW	OFFSET INT_10_1		; AH = 1 - Set cursor type
 	DW	OFFSET INT_10_2		; AH = 2 - Set cursor position
 	DW	OFFSET INT_10_3		; AH = 3 - Read cursor position
