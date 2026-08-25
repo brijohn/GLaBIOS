@@ -4719,8 +4719,11 @@ QX16_BASIC_LOAD ENDP
 ;----------------------------------------------------------------------------;
 ; The QX-16 PIT fires at ~36.41 Hz; the IRQ1 handler divides by 2 to get
 ; ~18.21 Hz, matching the IBM PC's 18.2 Hz that DOS expects.
-;  Even ticks: fall through to INT 08h (standard timer handler, does EOI).
-;  Odd ticks:  EOI directly and return.
+;  Even ticks: INT 08h (standard timer handler).
+;  Odd ticks:  nothing.
+; The EOI is always sent here, after INT 08h returns: a program that hooks
+; INT 08h and does not chain (SCI does an IBM port 20h EOI instead) must
+; not leave IRQ1 in service. INT_08 sends no EOI on the QX-16.
 ;----------------------------------------------------------------------------;
 QX16_INT_71 PROC
 	PUSH	AX
@@ -4729,12 +4732,9 @@ QX16_INT_71 PROC
 	MOV	DS, AX
 			ASSUME DS:_BDA_ABS
 	XOR	BYTE PTR QX16_TICK_DIV_ABS, 1	; toggle divide-by-2 flag
-	JZ	QX16_INT_71_SKIP		; if now 0, skip (odd tick)
-	POP	DS
-	POP	AX
-	INT	08H				; call standard timer handler (does EOI)
-	IRET
-QX16_INT_71_SKIP:
+	JZ	QX16_INT_71_EOI		; if now 0, skip (odd tick)
+	INT	08H				; call standard timer handler
+QX16_INT_71_EOI:
 	MOV	AL, EOI				; End of Interrupt
 	OUT	INT_P0, AL			; EOI to master PIC (port 08h)
 	POP	DS
@@ -15295,8 +15295,10 @@ INT_08_INT_1C:
 ;
 INT_08_EOI:
 	CLI						; disable interrupts for EOI
+			IF ARCH_TYPE NE ARCH_QX16	; QX-16: EOI is sent by QX16_INT_71
 	MOV	AL, EOI 				; End of Interrupt OCW
 	OUT	INT_P0, AL				; write EOI to port 0
+			ENDIF
 	POP	DI
 	POP	DS
 	POP	DX
