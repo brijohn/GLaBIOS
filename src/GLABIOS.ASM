@@ -4355,9 +4355,23 @@ QX16_HDD_READ_SECTOR PROC
 	PUSH	CX
 	PUSH	DI
 	MOV	DI, BX				; ES:DI = buffer
-	MOV	CX, 512				; one sector
+	MOV	CX, 512 / 8				; one sector, 8 bytes per pass
 QX16_HDD_RD_LOOP:
 	IN	AL, QX16_CF_DATA			; read from device data register
+	STOSB
+	IN	AL, QX16_CF_DATA
+	STOSB
+	IN	AL, QX16_CF_DATA
+	STOSB
+	IN	AL, QX16_CF_DATA
+	STOSB
+	IN	AL, QX16_CF_DATA
+	STOSB
+	IN	AL, QX16_CF_DATA
+	STOSB
+	IN	AL, QX16_CF_DATA
+	STOSB
+	IN	AL, QX16_CF_DATA
 	STOSB
 	LOOP	QX16_HDD_RD_LOOP
 	MOV	BX, DI				; advance buffer pointer
@@ -4396,10 +4410,24 @@ QX16_HDD_WR_EXIT:
 QX16_HDD_WR_GO:
 	PUSH	SI
 	MOV	SI, BX				; buffer is at ES:BX
-	MOV	CX, 512				; one sector
+	MOV	CX, 512 / 8				; one sector, 8 bytes per pass
 QX16_HDD_WR_LOOP:
 	LODS	BYTE PTR ES:[SI]			; AL = next buffer byte
 	OUT	QX16_CF_DATA, AL			; write to drive's data register
+	LODS	BYTE PTR ES:[SI]
+	OUT	QX16_CF_DATA, AL
+	LODS	BYTE PTR ES:[SI]
+	OUT	QX16_CF_DATA, AL
+	LODS	BYTE PTR ES:[SI]
+	OUT	QX16_CF_DATA, AL
+	LODS	BYTE PTR ES:[SI]
+	OUT	QX16_CF_DATA, AL
+	LODS	BYTE PTR ES:[SI]
+	OUT	QX16_CF_DATA, AL
+	LODS	BYTE PTR ES:[SI]
+	OUT	QX16_CF_DATA, AL
+	LODS	BYTE PTR ES:[SI]
+	OUT	QX16_CF_DATA, AL
 	LOOP	QX16_HDD_WR_LOOP
 	MOV	BX, SI				; advance buffer pointer
 	POP	SI
@@ -4438,7 +4466,7 @@ QX16_HDD_SET_8BIT PROC
 	OUT	QX16_CF_FEAT, AL			; store in feature register
 	MOV	AL, 0EFH				; Set Feature command
 	OUT	QX16_CF_CMD, AL			; write to command register
-	JMP	SHORT QX16_HDD_WAIT_NOT_BSY	; wait till drive is not busy
+	JMP	QX16_HDD_WAIT_NOT_BSY		; wait till drive is not busy
 QX16_HDD_SET_8BIT ENDP
 
 ;----------------------------------------------------------------------------;
